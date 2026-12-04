@@ -28,7 +28,8 @@ or numbers. Counts show new messages and messages no longer on the phone.
 ### Using exports as evidence
 
 Message exports can matter in legal matters such as custody, employment, harassment or contract
-disputes. This tool helps you **find and organise** messages, and it records fingerprints so you
+disputes. The archive's **Legal use guide** page (`Archive\evidence.html`, linked from every page)
+walks through these steps with your own exports, fingerprints and ready-to-paste commands. This tool helps you **find and organise** messages, and it records fingerprints so you
 can show later that an export hasn't been changed. It is not legal advice, and it is not a
 forensic tool. Ask your attorney what they need before relying on it.
 
@@ -73,7 +74,8 @@ Compare the result with the value in `integrity.json`.
 ### Keeping a run's folder
 
 Daily folders are deleted after 30 days. To keep one for good, create an empty file named **`KEEP`**
-(no extension) inside it. The cleanup never deletes a folder that has one. You can also copy the
+inside it: in File Explorer, right-click inside the folder, choose **New > Text Document**, and name
+it `KEEP` (a hidden `.txt` ending is fine). The cleanup never deletes a folder that has one. You can also copy the
 whole folder somewhere safe, such as a USB drive. Fingerprints don't depend on where the files are.
 
 ### Making it stronger
@@ -187,6 +189,16 @@ text** link that opens the history in place. Also saved as `edits.csv`, and ever
 `messages.csv` has an `earlier_text` column.
 
 ![Edited messages](docs/images/edits.png)
+
+### Legal use guide
+
+A step-by-step page in the archive for anyone who may need their messages as evidence: how to keep
+an export from being cleaned up, send its fingerprint to an attorney, check later that nothing
+changed, make PDF copies of conversations, and what to hand over. It lists every export with its
+fingerprint, a **Copy** button, an **Email it** link, and a **Copy check command** button with
+the exact command to paste. Details are in [Using exports as evidence](#using-exports-as-evidence).
+
+![Legal use guide](docs/images/evidence.png)
 
 ### Report: possible spam
 

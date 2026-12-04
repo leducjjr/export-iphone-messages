@@ -79,6 +79,7 @@ def main():
              before=lambda: pg.wait_for_timeout(800))
         shot((arch / "links.html").as_uri(), "links.png", 560)
         shot((arch / "edits.html").as_uri(), "edits.png", 330)
+        shot((arch / "evidence.html").as_uri(), "evidence.png", 900)
         shot((arch / "spam.html").as_uri(), "spam.png", 360)
         b.close()
 

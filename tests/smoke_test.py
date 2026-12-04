@@ -8,6 +8,7 @@ Runs two exports (before / after) into tests/_work and checks the outputs.
 Exit code 0 = all checks passed.
 """
 import csv
+import hashlib
 import json
 import re
 import shutil
@@ -330,7 +331,7 @@ def main():
     kept = exports / "Messages_2019-01-01_120000"             # old, but marked KEEP (e.g. evidence)
     kept.mkdir()
     shutil.copy2(src_csv, kept / "messages.csv")
-    (kept / "KEEP").write_text("", encoding="utf-8")
+    (kept / "KEEP.txt").write_text("", encoding="utf-8")    # Explorer's New > Text Document adds .txt
     time.sleep(1.1)
     fifth = run(backup, exports)
     summ = json.loads((fifth / "export_summary.json").read_text(encoding="utf-8"))
@@ -339,7 +340,12 @@ def main():
     check(len(summ["old_daily_folders_deleted"]) == 7, f"7 old folders deleted (got {len(summ['old_daily_folders_deleted'])})")
     check(olds[-1].exists(), "newest 5 daily folders always kept, even if old")
     check(odd.exists(), "folder with a message missing from the archive is kept")
-    check(kept.exists(), "a daily folder containing a KEEP file is never cleaned up")
+    check(kept.exists(), "a daily folder containing a KEEP (or KEEP.txt) file is never cleaned up")
+    ev = (archive / "evidence.html").read_text(encoding="utf-8")
+    check("Using your exports as evidence" in ev and fifth.name.replace("Messages_", "") in ev, "legal use guide lists the runs")
+    fp5 = hashlib.sha256((fifth / "integrity.json").read_bytes()).hexdigest()
+    check(fp5 in ev and "--verify" in ev and "mailto:" in ev, "guide shows each fingerprint, a check command and an email link")
+    check("evidence.html" in (archive / "index.html").read_text(encoding="utf-8"), "guide linked from the index")
     check(any("only-here" not in w and "not in the archive" in w for w in summ["warnings"]), "kept folder reported")
     check((exports / "Notes").exists() and (exports / "Archive").exists(), "archive and other folders untouched")
     check(fifth.exists() and third.exists(), "recent daily folders kept")
@@ -352,7 +358,6 @@ def main():
           "index banner says 'no new messages' when nothing changed")
 
     print("== integrity fingerprints")
-    import hashlib
     def sha(p):
         return hashlib.sha256(Path(p).read_bytes()).hexdigest()
     man = json.loads((second / "integrity.json").read_text(encoding="utf-8"))

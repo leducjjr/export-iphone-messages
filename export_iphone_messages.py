@@ -39,6 +39,7 @@ import shutil
 import sqlite3
 import sys
 import time as time_module
+import urllib.parse
 from collections import defaultdict
 from pathlib import Path
 
@@ -450,6 +451,8 @@ h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-wei
 .meta{font-size:11px;color:#888;margin:2px 6px}.ev{text-align:center;color:#888;font-size:12px;font-style:italic;margin:8px}
 .b img,.b video{max-width:320px;max-height:320px;border-radius:10px;display:block;margin-top:4px}.b a{color:inherit}
 .rx{font-size:11px;color:#555;margin:2px 6px}
+.note{background:#fff8e1;border:1px solid #f0d58a;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}
+code.fp{font-size:12px}button.cp{font-size:12px;padding:2px 8px;border:1px solid #bbb;border-radius:6px;background:#fff;cursor:pointer}
 .eh{font-size:12px;color:#444;margin:2px 6px}.eh summary{cursor:pointer;color:#0645ad}.eh ol{margin:4px 0 4px 18px;padding:0}
 .eh li{margin:2px 0}.eh .dt{color:#777;margin-right:4px}.rp{font-size:11px;color:#666;border-left:3px solid #bbb;padding-left:6px;margin:2px 6px}
 .switch{display:flex;align-items:center;gap:12px;margin:28px 0 18px;color:#a15c00;font-size:13px}
@@ -950,6 +953,14 @@ def _rm_readonly(func, path, _exc):
 KEEP_MARKER = "KEEP"
 
 
+def is_kept(folder):
+    """A file named KEEP (any extension: Explorer's 'New > Text Document' makes KEEP.txt) keeps the folder."""
+    try:
+        return any(p.is_file() and p.stem.upper() == KEEP_MARKER for p in folder.iterdir())
+    except OSError:
+        return False
+
+
 def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
     """
     Delete Messages_* folders older than keep_days (by the date in the folder name, not file times,
@@ -966,7 +977,7 @@ def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
     for d in folders:
         if d in protected or DAILY_RE.match(d.name).group(1) >= cutoff:
             continue
-        if (d / KEEP_MARKER).exists():                # kept on purpose (e.g. evidence): never cleaned up
+        if is_kept(d):                                # kept on purpose (e.g. evidence): never cleaned up
             continue
         missing = 0
         if (d / "messages.csv").exists():
@@ -1126,6 +1137,135 @@ def verify_folder(folder):
         return False
     log("  RESULT: every file matches its recorded fingerprint.")
     return True
+
+
+def build_evidence_page(site, archive, root, keep_days):
+    """Archive/evidence.html: a step-by-step guide to using exports as evidence, with each run's fingerprint."""
+    E = html.escape
+    win = sys.platform == "win32"
+    script_dir = Path(__file__).resolve().parent
+    py = "py" if win else "python3"
+    cd = f'cd /d "{script_dir}"' if win else f'cd "{script_dir}"'
+    rows = []
+    for stamp, sm in archive.runs():
+        folder = root / f"Messages_{stamp}"
+        fp = sm.get("integrity_sha256") or ""
+        if not fp or not folder.is_dir():
+            continue
+        when = f"{stamp[:10]} {stamp[11:13]}:{stamp[13:15]}"
+        kept = is_kept(folder)
+        if kept:
+            keep_txt = "<b>Kept</b> (has a KEEP file)"
+        elif keep_days and keep_days > 0:
+            until = (dt.date.fromisoformat(stamp[:10]) + dt.timedelta(days=keep_days)).isoformat()
+            keep_txt = f"Removed after {until} unless kept"
+        else:
+            keep_txt = "Kept (cleanup is off)"
+        verify = f'{cd}\n{py} export_iphone_messages.py --verify "{folder.resolve()}"'
+        mail = ("mailto:?subject=" + urllib.parse.quote(f"iPhone Messages export fingerprint {when}") + "&body=" +
+                urllib.parse.quote(f"Fingerprint (SHA-256) of integrity.json for my iPhone Messages export made "
+                                   f"{when} (folder Messages_{stamp}, phone backup made "
+                                   f"{(sm.get('backup_date') or '')[:16].replace('T', ' ')}):\n\n{fp}\n"))
+        rows.append(f"<tr><td class='dt'><a href='../Messages_{E(stamp)}/'>{E(when)}</a></td>"
+                    f"<td class='dt'>{E((sm.get('backup_date') or '')[:16].replace('T', ' '))}</td>"
+                    f"<td><code class='fp' title='{E(fp)}'>{E(fp[:16])}&hellip;</code> "
+                    f"<button type='button' class='cp' data-t='{E(fp)}'>Copy</button></td>"
+                    f"<td class='small'>{keep_txt}</td>"
+                    f"<td><a href='{E(mail)}'>Email it</a> &middot; "
+                    f"<button type='button' class='cp' data-t='{E(verify)}'>Copy check command</button></td></tr>")
+    table = ("<div class='filterbar'><input id='flt' placeholder='Filter by date&hellip;'></div>"
+             "<div class='wide'><table class='sortable'><thead><tr><th>Export</th><th>Backup made</th>"
+             "<th>Fingerprint</th><th>Folder</th><th>Send or check</th></tr></thead><tbody>" + "".join(rows) +
+             "</tbody></table></div>") if rows else "<p><i>No exports with fingerprints yet. Run the export once.</i></p>"
+    open_cmd = ("In File Explorer, open the folder that holds <code>export_iphone_messages.py</code>, click the "
+                "address bar at the top, type <code>cmd</code> and press Enter. A Command Prompt window opens in "
+                "that folder." if win else
+                "Open Terminal, then type <code>cd</code>, a space, drag the folder that holds "
+                "<code>export_iphone_messages.py</code> into the window, and press Return.")
+    sep = "\\" if win else "/"
+    new_file = ("open the export's folder in File Explorer (click its date in the table). Right-click an empty "
+                "spot, choose <b>New &rarr; Text Document</b>, and name it <b>KEEP</b>. (Windows may add "
+                "&ldquo;.txt&rdquo; out of sight; that's fine.)" if win else
+                "open the export's folder (click its date in the table) and create an empty file named "
+                "<b>KEEP</b> in it, for example with <code>touch KEEP</code> in Terminal.")
+    body = f"""
+<div class='note'><b>Not legal advice.</b> This page explains what the export tool records and how to preserve
+and check it. Ask your attorney what they need before relying on it. They may also want a forensic copy taken
+directly from the phone.</div>
+
+<h2>1. Make a fresh backup and export</h2>
+<ol>
+<li>Connect the iPhone and back it up (Apple Devices app on Windows, Finder on a Mac). Make sure
+<b>Encrypt local backup</b> is off.</li>
+<li>Run the export ({'double-click <code>export_iphone_messages.bat</code>' if win else
+'run <code>./export_iphone_messages.sh</code> in Terminal'}). Each run makes a
+new <code>Messages_&hellip;</code> folder and lists it in the table below.</li>
+<li>At the end, the window shows a line starting <b>Fingerprint of this run</b>. That code is also in the table.</li>
+</ol>
+
+<h2>2. Find the messages you need</h2>
+<ul>
+<li>Use <a href='search.html'>Search</a>: pick a date range and a conversation, or type words. <b>Save all matches
+as CSV</b> gives a spreadsheet; click a date to see the message in its conversation.</li>
+<li>To make a readable copy of a conversation, open it and press <b>Ctrl+P</b> (<b>&#8984;P</b> on a Mac), then
+choose <b>Save as PDF</b>.</li>
+<li>Edited messages show their earlier versions; the <a href='edits.html'>Edited messages</a> page lists them all.</li>
+</ul>
+
+<h2>3. Keep the export from being cleaned up</h2>
+<p>Export folders are deleted automatically after {keep_days if keep_days and keep_days > 0 else 'a while'} days.
+To keep one for good, {new_file} The tool never deletes a folder with a KEEP file. The <b>Folder</b> column below
+shows which exports are kept.</p>
+
+<h2>4. Send the fingerprint to someone else, right away</h2>
+<p>The fingerprint is a 64-character code calculated from the exact contents of the export. If anything in the
+export changes later, even one character, checking it will show that. To also show <i>when</i> the export
+existed, send its fingerprint to someone else soon after exporting: click <b>Email it</b> below and send it to
+your attorney, or to yourself at a different email provider. Their copy, with its date, is independent proof.</p>
+
+<h2>5. Check an export later</h2>
+<ol>
+<li>{open_cmd}</li>
+<li>Click <b>Copy check command</b> for the export in the table, paste it into the window ({'right-click or '
+'Ctrl+V' if win else '&#8984;V'}), and press Enter.</li>
+<li>The last line says <b>RESULT: every file matches its recorded fingerprint</b>, or lists each file that is
+<b>CHANGED</b> or <b>MISSING</b>.</li>
+</ol>
+
+<h2>6. What to give your attorney</h2>
+<ul>
+<li>The export's <code>Messages_&hellip;</code> folder. It holds <code>messages.csv</code> (every message, one row
+each), <code>raw{sep}sms.db</code> (an untouched copy of the phone's message database, the strongest record),
+<code>integrity.json</code> (the fingerprints, the phone's details and the backup date) and the summary.</li>
+<li>Photos and files are stored once in the <code>Archive{sep}attachments</code> folder. Ask whether they want those,
+or only the ones in the conversations that matter.</li>
+<li>To send a folder as one file, right-click it and choose <b>{'Send to &rarr; Compressed (zipped) folder'
+if win else 'Compress'}</b>.</li>
+<li>The fingerprint you emailed them, and the date you sent it.</li>
+</ul>
+<p class='small'>The export contains private messages from everyone in your conversations. Share only what is needed.</p>
+
+<h2>Your exports and their fingerprints</h2>
+{table}
+
+<h2>What an export can't show</h2>
+<ul>
+<li>Messages deleted from the phone before a backup was made were never exported.</li>
+<li>An unsent message keeps no text, and edit history is only what the phone kept.</li>
+<li>Photos stored only in iCloud aren't in the backup; they're listed by name only.</li>
+<li>Fingerprints prove the files are unchanged since they were recorded, not who made them or when. That's why
+step&nbsp;4 matters.</li>
+</ul>"""
+    js = r"""
+document.querySelectorAll('button.cp').forEach(function(b){ b.addEventListener('click', function(){
+  var t = b.dataset.t, done = function(){ var o = b.textContent; b.textContent = 'Copied'; setTimeout(function(){ b.textContent = o; }, 1500); };
+  function fallback(){ var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    try { document.execCommand('copy'); done(); } catch (e) { window.prompt('Copy this:', t); } a.remove(); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+});});"""
+    write_file(site / "evidence.html", report_page(
+        "Using your exports as evidence",
+        "A step-by-step guide: how to keep an export, prove it hasn't changed, and what to hand over.", body, js))
 
 
 def build_history_page(site, archive, root):
@@ -1465,6 +1605,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 REPORTS = [("history.html", "Export history"), ("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
            ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time"),
            ("attachments.html", "Attachments"), ("links.html", "Links"), ("edits.html", "Edited messages"),
+           ("evidence.html", "Legal use guide"),
            ("spam.html", "Possible spam")]
 
 # Client-side table for large lists: filters, click-to-sort headers, first LIMIT matches shown.
@@ -2762,6 +2903,7 @@ def run_export(args):
     archive.record_run(out.name.replace("Messages_", ""), summary)
     try:
         build_history_page(archive_dir, archive, out.parent)
+        build_evidence_page(archive_dir, archive, out.parent, args.keep_days)
     except OSError as e:
         log(f"  ! Could not update the export history page: {e}")
 

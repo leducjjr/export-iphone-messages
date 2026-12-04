@@ -127,8 +127,11 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    and whether `raw/` copies match the backup). Its own SHA-256 goes into the run's `runs` row as
    `integrity_sha256` (`backfill_runs` recomputes it after an archive rebuild) and the history page.
    `--verify FOLDER` (`verify_folder`) recomputes everything, exit 1 on any change. A run folder
-   containing a `KEEP` file is never cleaned up. README "Using exports as evidence" explains it for
-   users; keep it accurate and never overstate what the fingerprints prove.
+   containing a `KEEP` file (any extension, `is_kept`; Explorer adds a hidden `.txt`) is never cleaned
+   up. `build_evidence_page` writes `evidence.html` ("Legal use guide": plain-language steps for
+   non-technical users, OS-specific wording, and each run's fingerprint with Copy / Email it (mailto) /
+   Copy check command buttons). README "Using exports as evidence" covers the same; keep both
+   accurate, say it isn't legal advice, and never overstate what the fingerprints prove.
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
    use `link_prefix='../Archive/'`.
