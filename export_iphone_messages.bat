@@ -1,16 +1,22 @@
 @echo off
-REM Exports iPhone Messages from the newest local (unencrypted) iPhone backup into a new
-REM time-stamped folder: .\exports\Messages_YYYY-MM-DD_HHMMSS (next to this file).
+REM Exports iPhone Messages from the newest local (unencrypted) iPhone backup.
+REM   .\exports\Archive\        all messages ever exported (open exports\index.html)
+REM   .\exports\Messages_...\   one small folder per run; ones older than 30 days are removed
 REM Keep this file in the same folder as export_iphone_messages.py.
-REM Extra options can be added after the script name, for example:
-REM   --since 2025-01-01   --no-attachments   --no-compare
+REM
+REM Extra options can be added after the file name, for example:
+REM   --since 2025-01-01   --no-attachments   --keep-days 60   --keep-days 0 (keep all)
 REM   --backup "%USERPROFILE%\Apple\MobileSync\Backup\<device-id>"
+REM
+REM From Task Scheduler, add the argument  --scheduled  so the window doesn't wait for a key press.
 
 cd /d "%~dp0"
 py -3 export_iphone_messages.py --output-root .\exports %*
-if errorlevel 1 (
+set RESULT=%ERRORLEVEL%
+if not "%RESULT%"=="0" (
     echo.
     echo Export failed - see the message above.
 )
-REM Pause only when double-clicked (not when run by Task Scheduler)
-echo %cmdcmdline% | find /i "%~0" >nul && pause
+echo %* | find /i "--scheduled" >nul && exit /b %RESULT%
+pause
+exit /b %RESULT%

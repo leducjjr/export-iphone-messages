@@ -15,6 +15,10 @@ Layout under the output root (the `.bat` uses `.\exports`):
 - `Messages_YYYY-MM-DD_HHMMSS/`: **lightweight** per-run folders: CSVs of what was on the phone,
   `whats_new.*` against the previous run, the `raw/` DB snapshot, and the summary.
 - `index.html`: redirects to `Archive/index.html`.
+- Daily folders older than `--keep-days` (default 30) are deleted at the end of a run by
+  `cleanup_daily_folders`: the newest 5 are always kept, a folder is deleted only if every message
+  in it is in the archive, only `Messages_YYYY-MM-DD_HHMMSS` names are touched, and age comes from
+  the name, never file times.
 
 User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 
@@ -26,6 +30,8 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 - Backups come from the **Apple Devices** app (Microsoft Store), which keeps one backup per device in
   `%USERPROFILE%\Apple\MobileSync\Backup\<UDID>\` and overwrites it on every backup.
 - Python is installed with winget and run with the `py` launcher.
+- Runs daily from Task Scheduler (`.bat --scheduled`: no pause at the end). The owner plans to
+  share the tool with others, so README setup steps must work for non-developers.
 - Photos and videos are also synced separately with iCloud for Windows, so attachments missing from
   the backup are acceptable. They are listed by name, not treated as errors.
 - The owner is a software developer. They review the HTML and CSV output closely and report
@@ -43,6 +49,8 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   only ever flips `on_phone`. If `archive.db` is missing, `seed_archive` rebuilds it from the
   `Messages_*` folders' `messages.csv` (oldest first), including folders made by early versions
   (photos inside the folder, missing columns, 1708 placeholder rows).
+- Cleanup must never delete the `Archive` folder, the current run's folder, or anything not named
+  like a daily folder. Every safeguard has a smoke-test check.
 - `Archive/conversations/` is deleted and regenerated every run. Never store anything else there.
 - Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
@@ -121,9 +129,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 python tests/smoke_test.py
 ```
 
-This builds a fake backup in `tests/_work` (git-ignored) and runs four exports: before, after
-(phone changed), with the archive deleted (rebuilt from the daily folders), and a fresh root
-holding an early-version export folder (seeding and migration). It checks the archive (count,
+This builds a fake backup in `tests/_work` (git-ignored) and runs five exports: before, after
+(phone changed), with the archive deleted (rebuilt from the daily folders), a fresh root holding
+an early-version export folder (seeding and migration), and a run that cleans up old daily
+folders (checking every safeguard). It checks the archive (count,
 removed marking, first-seen dates, attachment paths), the lightweight daily folders, and: attributedBody decoding, contact names, tapbacks, replies, edits, effects, recovered
 placeholder dates, skipped stubs, app-message labels, attachments (copied and missing), number
 merging, per-message numbers, number-change dividers, unique file names, every classification

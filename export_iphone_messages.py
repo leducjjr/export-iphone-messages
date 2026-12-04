@@ -800,6 +800,49 @@ def seed_archive(archive, root, current, archive_dir):
     return len(folders)
 
 
+DAILY_RE = re.compile(r"^Messages_(\d{4}-\d{2}-\d{2})_\d{6}(_\d+)?$")
+
+
+def _rm_readonly(func, path, _exc):
+    os.chmod(path, 0o666)                   # OneDrive / Windows can mark files read-only
+    func(path)
+
+
+def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
+    """
+    Delete Messages_* folders older than keep_days (by the date in the folder name, not file times,
+    which OneDrive changes). Always keeps the current folder and the newest `min_keep` folders, and
+    never deletes a folder holding a message the archive doesn't have. Returns (deleted, kept_back).
+    """
+    if not keep_days or keep_days <= 0:
+        return [], []
+    folders = sorted(d for d in root.iterdir() if d.is_dir() and DAILY_RE.match(d.name))
+    protected = set(folders[-min_keep:]) | {current}
+    cutoff = (dt.date.today() - dt.timedelta(days=keep_days)).isoformat()
+    in_archive = {g for (g,) in archive.db.execute("SELECT guid FROM messages")}
+    deleted, kept_back = [], []
+    for d in folders:
+        if d in protected or DAILY_RE.match(d.name).group(1) >= cutoff:
+            continue
+        missing = 0
+        if (d / "messages.csv").exists():
+            with open(d / "messages.csv", newline="", encoding="utf-8-sig") as f:
+                for row in csv.DictReader(f):
+                    g = row.get("guid")
+                    if g and g not in in_archive and (row.get("date_local") or "0") >= "2001" \
+                            and (row.get("text") or row.get("attachments") or row.get("event")):
+                        missing += 1
+        if missing:
+            kept_back.append(f"{d.name} ({missing} message(s) not in the archive)")
+            continue
+        try:
+            shutil.rmtree(d, onerror=_rm_readonly)
+            deleted.append(d.name)
+        except OSError as e:
+            kept_back.append(f"{d.name} (could not delete: {e})")
+    return deleted, kept_back
+
+
 def build_conversations(records, overrides):
     """Group records into conversations (merged by name). Sets record['category']. Returns (rows, convs)."""
     convs = defaultdict(list)
@@ -1371,6 +1414,13 @@ def run_export(args):
         "<meta http-equiv='refresh' content='0; url=Archive/index.html'></head>"
         "<body><a href='Archive/index.html'>Open all messages</a></body></html>", encoding="utf-8")
 
+    # ---- tidy up old daily folders (the archive keeps their messages)
+    deleted, kept_back = cleanup_daily_folders(out.parent, out, archive, args.keep_days)
+    if deleted:
+        log(f"  Deleted {len(deleted)} daily folder(s) older than {args.keep_days} days: {', '.join(deleted)}")
+    for k in kept_back:
+        warnings.append(f"Old daily folder kept: {k}")
+
     # ---- summary
     if missing_atts:
         warnings.append(f"{missing_atts} attachment(s) are referenced but not in the backup "
@@ -1404,6 +1454,7 @@ def run_export(args):
         "attachments_missing": missing_atts,
         "first_message": records[0]["date_local"] if records else "",
         "last_message": records[-1]["date_local"] if records else "",
+        "old_daily_folders_deleted": deleted,
         "warnings": warnings,
     }
     (out / "export_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -1432,6 +1483,11 @@ def main():
     p.add_argument("--categories", default=str(Path(__file__).resolve().parent / "conversation_categories.csv"),
                    help="CSV of category overrides (columns: match, category). Default: next to this script")
     p.add_argument("--no-compare", action="store_true", help="Don't compare with the previous export")
+    p.add_argument("--keep-days", type=int, default=30,
+                   help="Delete daily Messages_* folders older than this many days (default 30; 0 = keep all). "
+                        "The newest 5 are always kept, and the archive keeps every message.")
+    p.add_argument("--scheduled", action="store_true",
+                   help="Used by the .bat when run from Task Scheduler (no pause at the end)")
     run_export(p.parse_args())
 
 

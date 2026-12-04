@@ -53,52 +53,121 @@ These are lightweight: no photos or transcripts, which live in the archive.
 
 ## One-time setup (Windows)
 
-1. **Install Python 3.9 or newer.** In PowerShell or Command Prompt:
-   ```
-   winget search Python.Python
-   winget install --id Python.Python.3.13 -e      (use the newest 3.x listed)
-   ```
-   Open a new window and check with `py --version`.
-2. **Install Apple Devices** from the Microsoft Store.
-3. **Connect the iPhone with a cable that carries data.** Many USB-C cables only charge. If the
-   phone shows "Trust This Computer?", the cable works.
-4. In Apple Devices, choose **Back up all of the data on your iPhone to this computer**, leave
+### 1. Get the files
+
+On the GitHub page, click **Code → Download ZIP**, unzip it, and put the folder wherever you
+want the exports to live. A OneDrive folder works well if you want to open them from several PCs.
+You only need two files: `export_iphone_messages.py` and `export_iphone_messages.bat`.
+
+### 2. Make sure Python 3.9 or newer is installed
+
+Open **Command Prompt** (press the Windows key, type `cmd`, press Enter) or **PowerShell**, and run:
+
+```
+py --version
+```
+
+| What you see | Meaning |
+|---|---|
+| `Python 3.12.4` (any 3.9 or higher) | You're set. Skip to step 3. |
+| `Python 3.8.x` or older | Too old. Install a newer version below. |
+| `'py' is not recognized…` | Python isn't installed. Also try `python --version`. If that opens the Microsoft Store or prints nothing, it's only a Windows placeholder, so install Python below. |
+
+Other useful checks:
+
+```
+py -0p                  (lists every Python version installed, with its location)
+where python            (shows which python.exe Windows finds first)
+```
+
+**Install Python with winget** (built into Windows 10 and 11):
+
+```
+winget --version                                   (confirms winget is available)
+winget search Python.Python                        (lists the Python versions you can install)
+winget show --id Python.Python.3.13 --versions     (shows the exact releases of one version)
+winget install --id Python.Python.3.13 -e          (installs it; use the newest 3.x from the search)
+```
+
+Accept the source agreement if asked (type `Y`). Windows may show a permission prompt during the
+install. When it finishes, **close the window, open a new one**, and run `py --version` again.
+
+To update later: `winget upgrade --id Python.Python.3.13 -e`.
+
+**No winget?** Download the installer from <https://www.python.org/downloads/windows/>. On the
+first screen, tick **Add python.exe to PATH** and keep the **py launcher** option selected.
+
+The script uses only Python's built-in libraries, so nothing else needs installing.
+
+### 3. Back up the iPhone to the PC
+
+1. Install **Apple Devices** from the Microsoft Store.
+2. **Connect the iPhone with a cable that carries data.** Many USB-C cables only charge. Unlock
+   the phone. If it shows "Trust This Computer?", the cable works: tap **Trust** and enter your passcode.
+3. In Apple Devices, choose **Back up all of the data on your iPhone to this computer**, leave
    **Encrypt local backup unchecked**, and click **Back Up Now**.
-5. If you use *Messages in iCloud*, first scroll back in an old conversation on the phone so the
+4. If you use *Messages in iCloud*, first scroll back in an old conversation on the phone so the
    full history has downloaded.
+
+The backup goes to `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>\`. The script finds it by itself.
 
 ## Running it
 
-Double-click **`export_iphone_messages.bat`**. It finds the newest backup by itself and writes to
-`.\exports\` next to the script. When it finishes it prints the path to `index.html`.
+Double-click **`export_iphone_messages.bat`**. It finds the newest backup and writes to
+`.\exports\` next to the script. When it finishes, open **`exports\index.html`**.
 
 Each run updates the archive and adds a new small folder. Apple Devices keeps only **one**
 backup per device and overwrites it each time, so the archive is the only place that keeps
-messages that have since been deleted from the phone.
+messages that have since been deleted from the phone. **Never delete the `Archive` folder.**
 
-If the `Archive` folder is ever deleted, the next run rebuilds it from the `Messages_*` folders
-that are still there.
+### Automatic cleanup of daily folders
+
+Daily `Messages_*` folders older than **30 days** are deleted at the end of each run. Their
+messages are already in the archive. As safeguards:
+
+- the **newest 5** daily folders are always kept, however old they are
+- a folder is only deleted if **every message in it is already in the archive**; otherwise it's
+  kept and listed in the summary
+- only folders named `Messages_YYYY-MM-DD_HHMMSS` are touched, and their age comes from the
+  date in the name, not file times (which OneDrive changes)
+
+Change the period with `--keep-days 60`, or turn cleanup off with `--keep-days 0`.
+
+If the `Archive` folder is ever lost, the next run rebuilds it from the remaining daily folders.
+Photos are stored only in the archive, so they can't be recovered this way.
 
 ### Options
 
-Add these after the script name in the `.bat`, or run `py export_iphone_messages.py --help`.
+Add these after the file name in the `.bat`, or run `py export_iphone_messages.py --help`.
 
 | Option | Effect |
 |---|---|
-| `--output-root PATH` | Where the `Messages_*` folders go (the `.bat` uses `.\exports`). |
+| `--output-root PATH` | Where the `Archive` and `Messages_*` folders go (the `.bat` uses `.\exports`). |
 | `--backup PATH` | Use a specific backup folder instead of the newest one, for example `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>`. |
 | `--since YYYY-MM-DD` | Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run. |
 | `--no-attachments` | Don't copy photos, videos or files, which makes it much faster and smaller. |
 | `--no-compare` | Skip the what's-new comparison with the previous export. |
+| `--keep-days N` | Delete daily folders older than N days (default 30; `0` = keep all). |
 | `--categories PATH` | Category overrides file. Default: `conversation_categories.csv` next to the script. |
+| `--scheduled` | No "Press any key" at the end. Use this from Task Scheduler. |
 | `--list-backups` | List the backups found and exit. |
 
-### Running on a schedule
+### Running on a schedule (Task Scheduler)
 
-Create a task in **Task Scheduler** that runs `export_iphone_messages.bat`. An export only contains
-what was in the last backup, so pair it with regular backups. Either connect the phone, or turn on
-**Show this iPhone when on Wi-Fi** in Apple Devices to sync over Wi-Fi. The summary warns you when
-the backup is more than a day old.
+1. Open **Task Scheduler** → **Create Basic Task…**, give it a name such as *iPhone Messages export*,
+   and choose **Daily** and a time.
+2. Action: **Start a program**.
+   - *Program/script*: the full path to `export_iphone_messages.bat`
+   - *Add arguments*: `--scheduled`
+   - *Start in*: the folder that contains the `.bat`
+3. Finish. To test it, right-click the task and choose **Run**, then check that a new
+   `exports\Messages_…` folder appeared.
+
+The script can't make the iPhone back up. Apple Devices has no command for that, so an export
+only contains what was in the **last backup**. Keep backups current by connecting the phone
+regularly, or turn on **Show this iPhone when on Wi-Fi** in Apple Devices so the phone can sync
+over Wi-Fi while the app is running. Each export's summary warns when the backup is more than a
+day old. If nothing changed, the run simply reports no new messages.
 
 ## People vs. automated
 
@@ -131,9 +200,8 @@ Your `conversation_categories.csv` is ignored by git because it contains real na
   attachment, usually left over from moving between phones. They're skipped and counted in the summary.
 - **Phone number spellings:** `8325550123`, `18325550123` and `+18325550123` are treated as the
   same number, so their threads merge into one conversation, as on the phone.
-- **Disk space:** photos are stored once in the archive. Each daily folder still holds a copy of
-  the messages database (`raw/`), so you can delete old daily folders whenever you like. The
-  archive keeps their messages.
+- **Disk space:** photos are stored once in the archive. Each daily folder holds a copy of the
+  messages database (`raw/`), so old daily folders are cleaned up after 30 days (see above).
 - **Privacy:** exports contain your private messages. Keep them out of this repository
   (`exports/` is git-ignored) and be careful where they sync.
 

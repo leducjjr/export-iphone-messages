@@ -167,6 +167,35 @@ def main():
     check((legacy_root / "Archive" / larch["g3"]["attachments"]).exists(), "legacy attachment copied into the archive")
     check(larch["g1"]["first_seen_export"] == "2026-01-01_120000", "legacy export sets first-seen date")
 
+    print("== run 5 (cleanup of daily folders older than 30 days)")
+    src_csv = second / "messages.csv"
+    olds = []
+    for day in range(1, 9):                                   # 8 old folders, all messages in the archive
+        d = exports / f"Messages_2020-01-0{day}_120000"
+        d.mkdir()
+        shutil.copy2(src_csv, d / "messages.csv")
+        olds.append(d)
+    odd = exports / "Messages_2019-06-01_120000"              # holds a message the archive doesn't have
+    odd.mkdir()
+    rows = read_csv(src_csv)
+    rows.append(dict(rows[0], guid="only-here", text="not in the archive"))
+    with open(odd / "messages.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    (exports / "Notes").mkdir()                               # unrelated folder must be left alone
+    time.sleep(1.1)
+    fifth = run(backup, exports)
+    summ = json.loads((fifth / "export_summary.json").read_text(encoding="utf-8"))
+    left = sorted(d.name for d in exports.iterdir() if d.is_dir())
+    print("  folders now:", left)
+    check(len(summ["old_daily_folders_deleted"]) == 7, f"7 old folders deleted (got {len(summ['old_daily_folders_deleted'])})")
+    check(olds[-1].exists(), "newest 5 daily folders always kept, even if old")
+    check(odd.exists(), "folder with a message missing from the archive is kept")
+    check(any("only-here" not in w and "not in the archive" in w for w in summ["warnings"]), "kept folder reported")
+    check((exports / "Notes").exists() and (exports / "Archive").exists(), "archive and other folders untouched")
+    check(fifth.exists() and third.exists(), "recent daily folders kept")
+
     print()
     if failures:
         sys.exit(f"{len(failures)} check(s) failed")
