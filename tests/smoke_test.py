@@ -164,6 +164,14 @@ def main():
     check(monthly[0]["month"] < monthly[-1]["month"] and len({r["month"] for r in monthly}) == len(monthly),
           "activity.csv has one row per month, in order")
 
+    hist = read_csv(archive / "history.csv")
+    check(len(hist) == 2 and hist[0]["folder"] == second.name and hist[1]["folder"] == first.name,
+          "export history lists both runs, newest first")
+    check(hist[0]["new_messages"] == "4" and hist[0]["status"] == "ok", "history shows the run's new-message count")
+    hpage = (archive / "history.html").read_text(encoding="utf-8")
+    check(f"../{second.name}/whats_new.html" in hpage and f"../{first.name}/index.html" in hpage,
+          "history links to each run's folder and what's new")
+
     print("== run 3 (archive deleted -> rebuilt from earlier export folders)")
     shutil.rmtree(archive / "conversations")
     (archive / "archive.db").unlink()
@@ -231,6 +239,13 @@ def main():
     check(any("only-here" not in w and "not in the archive" in w for w in summ["warnings"]), "kept folder reported")
     check((exports / "Notes").exists() and (exports / "Archive").exists(), "archive and other folders untouched")
     check(fifth.exists() and third.exists(), "recent daily folders kept")
+    hist = {r["folder"]: r for r in read_csv(archive / "history.csv")}
+    check(hist.get(first.name, {}).get("status") == "ok", "runs from before cleanup still listed")
+    check(all(hist.get(d.name, {}).get("status") == "folder cleaned up"
+              for d in olds[:-1] if not d.exists()), "cleaned-up folders stay in the history, marked")
+    check(hist.get(fifth.name, {}).get("new_messages") == "0", "run with nothing new shows 0")
+    check("no new messages" in (archive / "index.html").read_text(encoding="utf-8"),
+          "index banner says 'no new messages' when nothing changed")
 
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))

@@ -74,6 +74,7 @@ def main():
         pg.screenshot(path=str(IMAGES / "automated.png"))
         print("wrote", IMAGES / "automated.png")
         shot((latest / "index.html").as_uri(), "daily-folder.png", 300)
+        shot((arch / "history.html").as_uri(), "export-history.png", 330)
         b.close()
 
 

@@ -36,6 +36,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import time as time_module
 from collections import defaultdict
 from pathlib import Path
 
@@ -427,7 +428,7 @@ table.sortable th.asc::after{content:" \\25B2";font-size:10px}table.sortable th.
 .filterbar label{font-size:13px;color:#444;white-space:nowrap}
 .banner{background:#fff;border-left:4px solid #ff9f0a;padding:8px 12px;margin:10px 0;font-size:14px}
 .banner:empty{display:none}mark{background:#ffe27a;color:inherit;padding:0 1px}
-.small{font-size:12px;color:#666}
+.small{font-size:12px;color:#666}.wide{overflow-x:auto}.wide td,.wide th{white-space:nowrap}
 .chart{background:#fff;padding:10px;border-radius:8px}.chart svg{width:100%;height:auto;display:block}
 .chart .ax{font-size:11px;fill:#666}.legend{font-size:13px;color:#444;margin:4px 0}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px;vertical-align:middle}
@@ -641,8 +642,8 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
     n_people = sum(len(v) for k, v in by_conv.items() if conv_by_name[k]["category"] == "people")
     n_auto = len(new_recs) - n_people
     n_removed = sum(len(v) for v in removed.values())
-    bits = [f"<b>{len(new_recs):,}</b> new message{'s' if len(new_recs) != 1 else ''} in {len(by_conv)} conversation"
-            f"{'s' if len(by_conv) != 1 else ''}"]
+    bits = ([f"<b>{len(new_recs):,}</b> new message{'s' if len(new_recs) != 1 else ''} in {len(by_conv)} conversation"
+             f"{'s' if len(by_conv) != 1 else ''}"] if new_recs else ["no new messages"])
     if brand_new:
         bits.append(f"{len(brand_new)} new conversation{'s' if len(brand_new) != 1 else ''}")
     if changes:
@@ -763,6 +764,15 @@ class Archive:
                     removed += 1
         self.db.commit()
         return {"added": added, "updated": updated, "newly_removed": removed}
+
+    def record_run(self, stamp, summary):
+        self.db.execute("CREATE TABLE IF NOT EXISTS runs(stamp TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        self.db.execute("INSERT OR REPLACE INTO runs VALUES(?, ?)", (stamp, json.dumps(summary, ensure_ascii=False)))
+        self.db.commit()
+
+    def runs(self):
+        self.db.execute("CREATE TABLE IF NOT EXISTS runs(stamp TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        return [(st, json.loads(d)) for st, d in self.db.execute("SELECT stamp, data FROM runs ORDER BY stamp DESC")]
 
     def count_removed(self):
         return self.db.execute("SELECT COUNT(*) FROM messages WHERE on_phone=0").fetchone()[0]
@@ -886,6 +896,97 @@ def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
         except OSError as e:
             kept_back.append(f"{d.name} (could not delete: {e})")
     return deleted, kept_back
+
+
+def backfill_runs(archive, root):
+    """Add runs the log doesn't know yet (folders from before the log existed, or runs that failed)."""
+    known = {st for st, _ in archive.runs()}
+    for d in sorted(root.iterdir()):
+        if not d.is_dir() or not DAILY_RE.match(d.name):
+            continue
+        stamp = d.name.replace("Messages_", "")
+        if stamp in known:
+            continue
+        try:
+            summary = json.loads((d / "export_summary.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            summary = {"incomplete": True}
+        archive.record_run(stamp, summary)
+
+
+def build_history_page(site, archive, root):
+    """Archive/history.html: every export run, newest first, with links to its folder and what's new."""
+    E = html.escape
+    rows = []
+    for stamp, sm in archive.runs():
+        folder = root / f"Messages_{stamp}"
+        exists = folder.is_dir()
+        wn = sm.get("whats_new") or {}
+        when = f"{stamp[:10]} {stamp[11:13]}:{stamp[13:15]}:{stamp[15:17]}"
+        status = ("incomplete" if sm.get("incomplete") else "ok") if exists else "folder cleaned up"
+        warnings = sm.get("warnings") or []
+        rows.append({
+            "export": when, "folder": folder.name, "status": status,
+            "backup_made": (sm.get("backup_date") or "")[:16].replace("T", " "),
+            "messages_on_phone": sm.get("messages_exported", ""),
+            "new_messages": wn.get("new_messages", "" if not wn else 0),
+            "new_conversations": wn.get("new_conversations", ""),
+            "number_changes": wn.get("number_changes", ""),
+            "new_numbers": wn.get("new_numbers", ""),
+            "no_longer_on_phone": wn.get("no_longer_on_phone", ""),
+            "archive_total": sm.get("archive_messages", ""),
+            "attachments_added": sm.get("attachments_copied", ""),
+            "old_folders_deleted": len(sm.get("old_daily_folders_deleted") or []),
+            "warnings": len(warnings), "_warn_text": "\n".join(warnings), "_exists": exists,
+            "_has_wn": exists and (folder / "whats_new.html").exists(),
+            "_same_backup": False})
+    # flag runs that re-read a backup already exported (the phone wasn't backed up in between)
+    for newer, older in zip(rows, rows[1:]):
+        if newer["backup_made"] and newer["backup_made"] == older["backup_made"]:
+            newer["_same_backup"] = True
+
+    def num(v):
+        return f"{v:,}" if isinstance(v, int) else E(str(v))
+
+    h = ["<div class='filterbar'><input id='flt' placeholder='Filter by date or status&hellip;'></div>",
+         "<div class='wide'><table class='sortable'><thead><tr><th>Export</th><th>Backup made</th>"
+         "<th class='n' title='Messages on the phone in that backup'>On phone</th><th class='n'>New</th>"
+         "<th class='n' title='New conversations'>New convs</th><th class='n' title='Contacts who started using a "
+         "different number'>Num. changes</th><th class='n' title='Messages that were no longer on the phone'>Gone</th>"
+         "<th class='n' title='Messages in the archive after the run'>Archive</th>"
+         "<th class='n' title='Photos and files added to the archive'>Files</th><th>Status &amp; links</th>"
+         "</tr></thead><tbody>"]
+    for r in rows:
+        link = f"../{r['folder']}/"
+        exp = (f"<a href='{E(link)}index.html'>{E(r['export'])}</a>" if r["_exists"] else E(r["export"]))
+        new = num(r["new_messages"])
+        if r["_has_wn"] and r["new_messages"] not in ("", None):
+            new = f"<a href='{E(link)}whats_new.html'>{new}</a>"
+        backup = E(r["backup_made"]) + (" <span class='small' title='Same backup as the previous run: the phone "
+                                         "was not backed up in between'>(same)</span>" if r["_same_backup"] else "")
+        status = {"ok": "ok", "incomplete": "<span class='gonetag'>incomplete</span>",
+                  "folder cleaned up": "<span class='small'>folder cleaned up</span>"}[r["status"]]
+        if r["warnings"]:
+            status += f" <span class='small' title='{E(r['_warn_text'])}'>&middot; {r['warnings']} warning(s)</span>"
+        links = (f"<a href='{E(link)}whats_new.html'>what&rsquo;s new</a> &middot; "
+                 f"<a href='{E(link)}export_summary.txt'>summary</a> &middot; "
+                 f"<a href='{E(link)}messages.csv'>CSV</a>") if r["_exists"] and r["status"] == "ok" else ""
+        h.append(f"<tr><td class='dt'>{exp}</td><td class='dt'>{backup}</td><td class='n'>{num(r['messages_on_phone'])}</td>"
+                 f"<td class='n'>{new}</td><td class='n'>{num(r['new_conversations'])}</td>"
+                 f"<td class='n'>{num(r['number_changes'])}</td><td class='n'>{num(r['no_longer_on_phone'])}</td>"
+                 f"<td class='n'>{num(r['archive_total'])}</td><td class='n'>{num(r['attachments_added'])}</td>"
+                 f"<td>{status}{('<div class=small>' + links + '</div>') if links else ''}</td></tr>")
+    h.append("</tbody></table></div>")
+    n_same = sum(r["_same_backup"] for r in rows)
+    write_file(site / "history.html", report_page(
+        "Export history",
+        f"Every export run, newest first ({len(rows):,}). Click a date to open that run's folder, or the New count "
+        f"for its what&rsquo;s-new report. Runs whose folder was removed by the 30-day cleanup stay listed; their "
+        f"messages are in the archive. Hover a warning count to read it."
+        + (f" {n_same} run(s) re-read the same backup as the run before (marked <i>same</i>): back up the phone "
+           f"to pick up new messages." if n_same else ""),
+        "".join(h)))
+    write_csv(site / "history.csv", rows)
 
 
 def build_conversations(records, overrides):
@@ -1123,7 +1224,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 
 
 # --------------------------------------------------------------------------- reports
-REPORTS = [("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
+REPORTS = [("history.html", "Export history"), ("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
            ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time")]
 
 ACTIVITY_JS = r"""
@@ -1515,6 +1616,7 @@ MESSAGE_FIELDS = [
 
 
 def run_export(args):
+    started = time_module.time()
     roots = [Path(args.backup)] if args.backup else default_backup_roots()
     if args.backup:
         b = describe_backup(Path(args.backup))
@@ -1852,6 +1954,9 @@ def run_export(args):
         "<meta http-equiv='refresh' content='0; url=Archive/index.html'></head>"
         "<body><a href='Archive/index.html'>Open all messages</a></body></html>", encoding="utf-8")
 
+    # ---- log earlier runs not yet in the export history, before any folder is cleaned up
+    backfill_runs(archive, out.parent)
+
     # ---- tidy up old daily folders (the archive keeps their messages)
     deleted, kept_back = cleanup_daily_folders(out.parent, out, archive, args.keep_days)
     if deleted:
@@ -1896,7 +2001,13 @@ def run_export(args):
         "old_daily_folders_deleted": deleted,
         "warnings": warnings,
     }
-    (out / "export_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    summary["run_seconds"] = round(time_module.time() - started, 1)
+    write_file(out / "export_summary.json", json.dumps(summary, indent=2, ensure_ascii=False))
+    archive.record_run(out.name.replace("Messages_", ""), summary)
+    try:
+        build_history_page(archive_dir, archive, out.parent)
+    except OSError as e:
+        log(f"  ! Could not update the export history page: {e}")
     lines = [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in summary.items() if k != "warnings"]
     lines += ["", "Warnings:"] + [f"  - {w}" for w in warnings] if warnings else []
     (out / "export_summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")

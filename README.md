@@ -85,6 +85,15 @@ table. Hover for numbers, and pick one conversation to see just that person or g
 
 ![Activity over time](docs/images/activity.png)
 
+### Export history
+
+Every run, newest first: when it ran, which backup it read, how many messages were new, number
+changes, messages gone from the phone, and links to that run's folder, what's-new report, summary
+and CSV. Runs whose folder was removed by the 30-day cleanup stay listed. A run that re-read the
+same backup as the one before is marked *same*, a reminder to back up the phone.
+
+![Export history](docs/images/export-history.png)
+
 ### Each run's folder
 
 Every run also leaves a small dated folder with links to the archive, its what's-new report and
@@ -115,6 +124,7 @@ with a **"no longer on phone"** label and the date it was last seen.
 | `search.html` | Offline search across every message in the archive. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message. |
 | `conversations/*.html` | One transcript per conversation, laid out like the Messages app, with photos, video and voice messages inline, plus reactions, replies, edits and effects. Each message shows which phone number was used, and a divider marks where a contact switched numbers. |
 | `attachments/<conversation>/` | Photos, videos and files, stored **once** and renamed `YYYY-MM-DD_HHMMSS_<original name>`. A file is kept even if the phone later offloads it to iCloud. |
+| `history.html` / `history.csv` | **Export history**: every run with its backup date, new messages, number changes, messages gone from the phone, warnings, and links to its folder and what's-new report. The log is kept in `archive.db`, so runs stay listed after their folder is cleaned up. |
 | `numbers.html` / `numbers.csv` | **Number history**: every number or email each saved contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card (`shared_numbers.csv`). |
 | `contacts.html` / `contacts.csv` | **Contact summary**: per contact you've texted one-on-one: messages sent and received, first and last, busiest year, share of conversations you started, typical reply time (yours and theirs), and messages they sent in group chats. |
 | `quiet.html` | **Haven't talked in a while**: contacts sorted by time since the last message, with filters for how long and how many messages you used to exchange. |

@@ -16,6 +16,7 @@ Status: **Done** · **Next** · **Planned**
 | 5 | **Haven't talked in a while** | `quiet.html`: longest silence first, measured to the latest backup, filterable by silence length and message count. |
 | 6 | **Activity over time** | `activity.html` / `activity.csv`: monthly stacked bars (sent/received), weekday-by-hour heatmap, yearly table; everyone, people, automated, or one conversation. |
 | 9 | **Automated vs. personal** | Short codes, sender IDs, toll-free and carrier numbers, and unknown email senders are separated from people. Overrides go in `conversation_categories.csv`. |
+| – | **Export history** | `history.html` / `history.csv`: every run with links to its folder and what's new; kept in `archive.db` so cleaned-up runs stay listed. |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 

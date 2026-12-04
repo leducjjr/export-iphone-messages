@@ -95,6 +95,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    counts) and drawn client-side as SVG by `ACTIVITY_JS`. Colours come from the dataviz reference
    palette (sent `#257de0`, received `#f47230`, validated; the orange is under 3:1 contrast, so the
    yearly table is the required table view). Heatmap uses the blue sequential ramp.
+   **Export history**: `Archive.record_run` stores each run's summary in the `runs` table of
+   `archive.db`; `backfill_runs` adds folders it doesn't know (runs **before** cleanup so nothing is
+   missed; a folder without `export_summary.json` is logged as incomplete); `build_history_page`
+   writes `history.html/.csv` after the summary is written.
    Reports are listed in `REPORTS` (nav on every report page and the index).
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
