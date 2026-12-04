@@ -42,7 +42,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 - **No personal data in this repo.** It is public. Never commit exports, `sms.db`, address books,
   real names or phone numbers, or `conversation_categories.csv`. Tests use only the made-up data in
   `tests/make_mock_backup.py`.
-- **Standard library only**, Python 3.9+. No pip installs required to run.
+- **Standard library only**, Python 3.9+. No pip installs required to run. The one exception is
+  optional: `make_thumbnails` imports `pillow` + `pillow-heif` inside a `try` and, when present, writes
+  cached JPEG thumbnails of HEIC/TIFF photos to `Archive/thumbs/<conv>/<file>.jpg` (`a['thumb']`).
+  Without them the run behaves exactly as before and logs a tip. Never make them required.
 - **Never modify the backup.** Databases are copied into `raw/` and read from the copy.
 - **Each run makes a new `Messages_*` folder.** Never edit earlier ones.
 - **The archive never loses messages.** Only `merge` writes to `archive.db`. It upserts by guid and
@@ -55,7 +58,9 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   longer exist are removed. **Never `rmtree` a folder inside the archive**: on Windows, OneDrive
   or an open Explorer or browser window locks it (WinError 5). All archive writes go through
   `write_file` and `remove_file`, which retry briefly on `PermissionError`.
-- Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`.
+- Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`
+  (or `.sh` on Mac/Linux, which end users may use). Keep the script OS-neutral: `pathlib`, no
+  Windows-only calls. `find_backups` explains the macOS Full Disk Access block instead of crashing.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
   feature added, and extend the mock backup if needed.
 
@@ -101,7 +106,7 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    writes `history.html/.csv` after the summary is written.
    **Attachments page**: Preview column first (img for jpg/png/gif/webp and link previews; `<video>`
    first frame loaded lazily by an IntersectionObserver; labelled tile when the browser can't
-   decode, e.g. HEIC or HEVC). `attachment_kind` adds "Link preview" (`.pluginPayloadAttachment`)
+   decode, e.g. HEVC). HEIC photos use their `Archive/thumbs` JPEG when one exists (row field 11). `attachment_kind` adds "Link preview" (`.pluginPayloadAttachment`)
    and "Sticker" (`.heics`).
    **Large lists** (`attachments.html`, `links.html`) embed their rows as JSON and render with the
    shared `DATATABLE_JS` (`makeTable`: filters, sortable headers, first 500 matches), like search.

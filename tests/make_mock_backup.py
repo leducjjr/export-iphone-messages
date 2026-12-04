@@ -138,7 +138,9 @@ AFTER_DELETED = {23}
 ATTACHMENTS = {3: ("~/Library/SMS/Attachments/aa/01/GUID1/IMG_0001.JPG", "image/jpeg", True),
                10: ("~/Library/SMS/Attachments/bb/02/GUID2/IMG_0002.HEIC", "image/heic", False),
                8: ("~/Library/SMS/Attachments/cc/03/GUID3/VID_0003.MOV", "video/quicktime", True),
-               25: ("~/Library/SMS/Attachments/dd/04/GUID4/9A1B2C3D-0000-4E5F.pluginPayloadAttachment", "", True)}
+               25: ("~/Library/SMS/Attachments/dd/04/GUID4/9A1B2C3D-0000-4E5F.pluginPayloadAttachment", "", True),
+               12: ("~/Library/SMS/Attachments/ee/05/GUID5/IMG_0005.HEIC", "image/heic", True),
+               13: ("~/Library/SMS/Attachments/ff/06/GUID6/IMG_0006.HEIC", "image/heic", True)}   # damaged on purpose
 
 CONTACTS = [("Alex", "Rivera", ["(281) 555-0101", "281-555-0102"]), ("Sam", "Lee", ["sam@example.com"]),
             ("Jordan", "Park", ["713-555-0199"]),
@@ -223,6 +225,24 @@ def demo_picture(w=320, h=200, tint=0):
             + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
+def heic_picture():
+    """A real HEIC photo if pillow-heif is installed (dev only), else None."""
+    try:
+        import io
+        import pillow_heif
+        from PIL import Image
+        pillow_heif.register_heif_opener()
+        buf = io.BytesIO()
+        Image.frombytes("RGB", (320, 200), demo_picture_raw()).save(buf, "HEIF")
+        return buf.getvalue()
+    except Exception:
+        return None
+
+
+def demo_picture_raw(w=320, h=200):
+    return b"".join(bytes((int(250 - 60 * y / h), int(170 - 110 * y / h), int(90 + 60 * y / h))) * w for y in range(h))
+
+
 # a 1x1 JPEG
 TINY_JPEG = bytes.fromhex(
     "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c"
@@ -292,7 +312,11 @@ def build(folder, state="before", demo=False):
         sms.execute("INSERT INTO message_attachment_join VALUES(?,?)", (mid, n))
         if present:
             data = TINY_JPEG if not demo else demo_picture(tint=n)
-            if fname.endswith(".MOV"):
+            if fname.endswith("IMG_0005.HEIC"):
+                data = heic_picture() or b"not-heic"
+            elif fname.endswith("IMG_0006.HEIC"):
+                data = b"\x00\x00\x00\x18ftypheic damaged"
+            elif fname.endswith(".MOV"):
                 data = b"\x00\x00\x00\x14ftypqt  not-a-real-video"   # unplayable on purpose: tests the fallback tile
             place("MediaDomain", fname[2:]).write_bytes(data)
     sms.commit()

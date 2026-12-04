@@ -7,7 +7,8 @@ ever exported goes into one cumulative **archive**, with readable transcripts, o
 across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder
 with a "what's new since last time" report.
 
-No third-party software, no cloud service, Python standard library only.
+No third-party software, no cloud service, Python standard library only. (One optional add-on
+makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#optional-heic-photo-previews).)
 
 ---
 
@@ -89,9 +90,9 @@ table. Hover for numbers, and pick one conversation to see just that person or g
 
 Every photo, video, voice message, link preview and file, with a clickable preview, its type,
 date, conversation and sender. Filter by type, by saved vs. iCloud-only, or by name. Photos show a
-thumbnail and videos their first frame (loaded as you scroll). Formats the browser can't display,
-such as HEIC photos in Firefox or some iPhone videos, show a labelled tile that still opens the
-file. iCloud-only items keep their name and date so they can be matched to iCloud for Windows.
+thumbnail and videos their first frame (loaded as you scroll). iPhone HEIC photos get a JPEG
+thumbnail if the [optional add-on](#optional-heic-photo-previews) is installed. Other formats the
+browser can't display, such as some iPhone videos, show a labelled tile that still opens the file. iCloud-only items keep their name and date so they can be matched to iCloud for Windows.
 
 ![Attachments](docs/images/attachments.png)
 
@@ -176,6 +177,8 @@ These are lightweight: no photos or transcripts, which live in the archive.
 
 ## One-time setup (Windows)
 
+On a Mac or Linux, see [Mac and Linux](#mac-and-linux) instead.
+
 ### 1. Get the files
 
 On the GitHub page, click **Code → Download ZIP**, unzip it, and put the folder wherever you
@@ -257,6 +260,44 @@ Notes:
 
 The backup goes to `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>\`. The script finds it by itself.
 
+## Mac and Linux
+
+The script itself runs anywhere Python 3.9+ runs. Only the setup and the launcher differ: use
+`export_iphone_messages.sh` instead of the `.bat`.
+
+```
+chmod +x export_iphone_messages.sh     # first time only
+./export_iphone_messages.sh
+```
+
+Check Python with `python3 --version`. If it's missing or older than 3.9, install it from
+[python.org](https://www.python.org/downloads/) (Mac) or your package manager (Linux).
+
+**Mac.** Back up in **Finder**: connect the iPhone, select it in the sidebar, choose *Back up all of
+the data on your iPhone to this Mac*, leave *Encrypt local backup* off, and click *Back Up Now*.
+The script finds the backup in `~/Library/Application Support/MobileSync/Backup`. macOS hides that
+folder from Terminal until you allow it: **System Settings > Privacy & Security > Full Disk
+Access**, turn on Terminal (or your terminal app), then reopen Terminal. The script tells you if
+this is the problem.
+
+**Linux.** There's no Apple app, so make the backup with the free
+[libimobiledevice](https://libimobiledevice.org/) tools, for example on Ubuntu or Debian:
+
+```
+sudo apt install libimobiledevice-utils usbmuxd
+idevicepair pair                          # tap "Trust" on the phone
+idevicebackup2 backup --full ~/iphone-backup
+./export_iphone_messages.sh --backup ~/iphone-backup/<device-id>
+```
+
+The first backup must be unencrypted; if the phone has backup encryption turned on, run
+`idevicebackup2 encryption off <password>` first. Support for brand-new iOS versions can lag
+behind Apple's own apps, so if pairing or backup fails, update libimobiledevice.
+
+**Scheduling.** Instead of Task Scheduler, use cron (`crontab -e`), for example every day at 7 PM:
+`0 19 * * * /path/to/export_iphone_messages.sh`. The Mac and Linux launcher never waits for a key
+press, so `--scheduled` isn't needed.
+
 ## Running it
 
 Double-click **`export_iphone_messages.bat`**. It finds the newest backup and writes to
@@ -292,11 +333,27 @@ Add these after the file name in the `.bat`, or run `py export_iphone_messages.p
 | `--backup PATH` | Use a specific backup folder instead of the newest one, for example `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>`. |
 | `--since YYYY-MM-DD` | Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run. |
 | `--no-attachments` | Don't copy photos, videos or files, which makes it much faster and smaller. |
+| `--no-thumbnails` | Don't make JPEG thumbnails for HEIC photos (only matters if the add-on is installed). |
 | `--no-compare` | Skip the what's-new comparison with the previous export. |
 | `--keep-days N` | Delete daily folders older than N days (default 30; `0` = keep all). |
 | `--categories PATH` | Category overrides file. Default: `conversation_categories.csv` next to the script. |
 | `--scheduled` | No "Press any key" at the end. Use this from Task Scheduler. |
 | `--list-backups` | List the backups found and exit. |
+
+### Optional: HEIC photo previews
+
+iPhones save most photos as HEIC, which Chrome, Edge and Firefox can't show. Python can't read HEIC
+on its own, so the script works without it and shows those photos as a labelled tile. To get real
+previews, install two free packages once (needs Python 3.11 or newer):
+
+```
+py -m pip install pillow pillow-heif
+```
+
+The next run makes a small JPEG thumbnail for each saved HEIC photo in `Archive\thumbs\`. The
+first run can take a few minutes for thousands of photos. Later runs only convert new photos.
+The thumbnails appear on the attachments page and in the conversations, and clicking one opens the
+original photo. If the packages aren't installed, the run prints a one-line tip and carries on.
 
 ### Running on a schedule (Task Scheduler)
 

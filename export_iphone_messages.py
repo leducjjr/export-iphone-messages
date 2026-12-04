@@ -325,7 +325,16 @@ def describe_backup(d):
 def find_backups(roots):
     found = []
     for root in roots:
-        for d in root.iterdir():
+        try:
+            entries = list(root.iterdir())
+        except PermissionError:
+            if sys.platform == "darwin":
+                log(f"macOS blocked access to {root}.\n  Give your terminal app Full Disk Access: System Settings > "
+                    f"Privacy & Security > Full Disk Access, turn on Terminal (or iTerm), then reopen it and try again.")
+            else:
+                log(f"No permission to read {root}.")
+            continue
+        for d in entries:
             if d.is_dir() and (d / "Manifest.db").exists():
                 found.append(describe_backup(d))
     return sorted(found, key=lambda b: b["last_backup"], reverse=True)
@@ -1117,7 +1126,10 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                 if a.get("path"):
                     href = "../" + a["path"]
                     ext = os.path.splitext(a["path"])[1].lower()
-                    if ext in INLINE_IMAGE_EXT:
+                    if a.get("thumb"):
+                        body += (f"<a href='{E(href)}' title='Open the original photo'>"
+                                 f"<img src='{E('../' + a['thumb'])}' loading='lazy'></a>")
+                    elif ext in INLINE_IMAGE_EXT:
                         body += f"<a href='{E(href)}'><img src='{E(href)}' loading='lazy'></a>"
                     elif ext in INLINE_VIDEO_EXT:
                         body += f"<video controls preload='none' src='{E(href)}'></video>"
@@ -1269,6 +1281,54 @@ ATT_KINDS = {"Photo": {".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".webp
              "Document": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv", ".pages",
                           ".numbers", ".key", ".rtf", ".zip"},
              "Contact card": {".vcf"}, "Location": {".loc.vcf"}}
+
+
+THUMB_EXT = {".heic", ".heif", ".tif", ".tiff"}      # formats browsers can't show; get a JPEG thumbnail
+
+
+def thumb_rel(path):
+    """attachments/<conv>/<name>.HEIC -> thumbs/<conv>/<name>.HEIC.jpg (inside the archive)."""
+    return "thumbs/" + path.split("/", 1)[-1] + ".jpg"
+
+
+def make_thumbnails(site, recs, enabled=True):
+    """
+    Optional: with `pip install pillow pillow-heif`, make a small JPEG for each saved HEIC/TIFF photo,
+    once (kept in Archive/thumbs). Sets a['thumb'] on attachments that have one. Never required.
+    """
+    todo = [a for m in recs for a in (m.get("_atts") or [])
+            if a.get("path") and os.path.splitext(a["path"])[1].lower() in THUMB_EXT]
+    stats = {"heic_photos": len(todo), "thumbnails_made": 0, "thumbnail_failures": 0, "available": False}
+    for a in todo:                                   # thumbnails made by earlier runs
+        if (site / thumb_rel(a["path"])).exists():
+            a["thumb"] = thumb_rel(a["path"])
+    missing = [a for a in todo if not a.get("thumb")]
+    if not enabled or not missing:
+        stats["available"] = bool(todo) and not missing
+        return stats
+    try:
+        from PIL import Image, ImageOps
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    except ImportError:
+        return stats
+    stats["available"] = True
+    log(f"  Making {len(missing):,} photo thumbnail(s) for HEIC/TIFF photos (first run only)...")
+    for i, a in enumerate(missing, 1):
+        dest = site / thumb_rel(a["path"])
+        try:
+            with Image.open(site / a["path"]) as im:
+                im = ImageOps.exif_transpose(im)
+                im.thumbnail((480, 480))
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                im.convert("RGB").save(dest, "JPEG", quality=80)
+            a["thumb"] = thumb_rel(a["path"])
+            stats["thumbnails_made"] += 1
+        except Exception:                            # a damaged or unusual file: keep the plain tile
+            stats["thumbnail_failures"] += 1
+        if i % 250 == 0:
+            log(f"    {i:,} / {len(missing):,}")
+    return stats
 
 
 def attachment_kind(name):
@@ -1664,7 +1724,7 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
                              "Me" if m["direction"] == "sent" else pretty_number(m["sender"]), a.get("name") or "",
                              attachment_kind(a.get("name")), "archive" if a.get("path") else "icloud",
                              a.get("path") or "", c.get("file", ""), anchor_of(m), c.get("category", "people"),
-                             1 if m.get("on_phone") == "no" else 0])
+                             1 if m.get("on_phone") == "no" else 0, a.get("thumb") or ""])
     kinds = defaultdict(lambda: [0, 0])
     for r in att_rows:
         kinds[r[4]][0 if r[5] == "archive" else 1] += 1
@@ -1691,6 +1751,8 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
  function preview(r){
    if(!$('at').checked) return '';
    if(!r[6]) return tile(r,'iCloud');
+   if(r[11]) return '<a href="'+href(r)+'" title="Open the original '+esc(r[3])+'"><img src="'+esc(encodeURI(r[11]))+
+     '" loading="lazy" class="thumb"></a>';
    if(IMG.test(r[6])||r[4]==='Link preview') return '<a href="'+href(r)+'" title="Open '+esc(r[3])+'"><img src="'+href(r)+'" loading="lazy" class="thumb" '+
      'onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'tile\',textContent:\'Image\'}))"></a>';
    if(VID.test(r[6])) return '<a href="'+href(r)+'" class="vid" title="Play '+esc(r[3])+'"><video data-src="'+href(r)+'#t=0.5" '+
@@ -2179,8 +2241,15 @@ def run_export(args):
 
     # ---- the archive site (index, transcripts, search) and the archive CSVs
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
+    thumb_stats = make_thumbnails(archive_dir, all_records, enabled=not args.no_thumbnails)
+    if thumb_stats["heic_photos"] and not thumb_stats["available"] and not args.no_thumbnails:
+        log(f"  Tip: {thumb_stats['heic_photos']:,} HEIC photos can't be previewed in a browser. "
+            f"Run  py -m pip install pillow pillow-heif  once to add thumbnails.")
+    if thumb_stats["thumbnail_failures"]:
+        warnings.append(f"{thumb_stats['thumbnail_failures']} photo(s) could not be turned into a thumbnail.")
     warnings.extend(render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp))
     report_stats = build_reports(archive_dir, all_records, arch_rows, arch_convs, contacts, b)
+    report_stats["thumbnails"] = thumb_stats
     write_csv(archive_dir / "conversations.csv", arch_rows)
     write_csv(archive_dir / "messages.csv", all_records)
 
@@ -2274,6 +2343,8 @@ def main():
                    help="Folder that will receive a new Messages_YYYY-MM-DD_HHMMSS folder each run")
     p.add_argument("--since", help="Only export messages on/after this date (YYYY-MM-DD)")
     p.add_argument("--no-attachments", action="store_true", help="Skip copying photos/videos/files")
+    p.add_argument("--no-thumbnails", action="store_true",
+                   help="Don't make JPEG thumbnails for HEIC photos (only used if pillow-heif is installed)")
     p.add_argument("--list-backups", action="store_true", help="List backups found and exit")
     p.add_argument("--categories", default=str(Path(__file__).resolve().parent / "conversation_categories.csv"),
                    help="CSV of category overrides (columns: match, category). Default: next to this script")

@@ -173,7 +173,27 @@ def main():
           "history links to each run's folder and what's new")
 
     atts = read_csv(archive / "attachments.csv")
-    check(len(atts) == 4, f"attachment index lists all 4 attachments (got {len(atts)})")
+    check(len(atts) == 6, f"attachment index lists all 6 attachments (got {len(atts)})")
+    try:
+        import pillow_heif  # noqa: F401
+        has_heif = True
+    except ImportError:
+        has_heif = False
+    heic = next(r for r in atts if r["file_name"] == "IMG_0005.HEIC")
+    thumb = archive / ("thumbs/" + heic["archive_path"].split("/", 1)[1] + ".jpg")
+    summ2 = json.loads((second / "export_summary.json").read_text(encoding="utf-8"))
+    if has_heif:
+        check(thumb.exists(), "HEIC photo gets a JPEG thumbnail (pillow-heif installed)")
+        check(thumb.read_bytes()[:2] == b"\xff\xd8", "thumbnail is a real JPEG")
+        jordan = next(c for c in read_csv(archive / "conversations.csv") if c["conversation"] == "Jordan Park")
+        check(thumb.name in (archive / jordan["file"]).read_text(encoding="utf-8"), "transcript shows the HEIC thumbnail")
+        check(thumb.name in (archive / "attachments.html").read_text(encoding="utf-8"), "attachments page uses the thumbnail")
+        check(any("could not be turned into a thumbnail" in w for w in summ2["warnings"]),
+              "a damaged HEIC becomes a warning, not a crash")
+        check(summ2["reports"]["thumbnails"]["thumbnails_made"] == 0, "thumbnails are made once and reused on later runs")
+    else:
+        print("  (pillow-heif not installed: thumbnail checks skipped; run continued without it)")
+        check(not thumb.exists(), "no thumbnails without pillow-heif, and no crash")
     types = {r["file_name"].rsplit(".", 1)[-1].lower(): r["type"] for r in atts}
     check(types.get("mov") == "Video" and types.get("pluginpayloadattachment") == "Link preview",
           f"video and link-preview types detected ({types})")
