@@ -537,6 +537,11 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
 <h1>Search messages</h1>
 <div class='searchbar'><input id='q' placeholder='Words to find (all must match). Use "quotes" for an exact phrase.' autofocus></div>
 <div class='opts'>
+  <select id='mode' title='How words are matched'><option value='word' selected>Whole words</option>
+    <option value='part'>Anywhere in a word</option><option value='re'>Regular expression</option></select>
+  <span id='hint' class='small'></span>
+</div>
+<div class='opts'>
   Conversation <input id='conv' list='convlist' placeholder='type to filter&hellip;' style='width:220px'><datalist id='convlist'></datalist>
   <select id='cat'><option value=''>People &amp; automated</option><option value='people' selected>People only</option><option value='automated'>Automated only</option></select>
   <select id='dir'><option value=''>Sent &amp; received</option><option value='1'>Sent by me</option><option value='0'>Received</option></select>
@@ -553,7 +558,30 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   var LIMIT = 500, $ = function(id){ return document.getElementById(id); };
   if (!window.MSGS) { $('status').textContent = 'search_data.js could not be loaded (keep it in the same folder as this page).'; return; }
   // earlier versions of edited messages are searched too
-  var LOW = MSGS.map(function(m){ return (m[4] + (m[8] ? ' ' + m[8].map(function(e){ return e[1]; }).join(' ') : '')).toLowerCase(); });
+  var TXT = MSGS.map(function(m){ return m[4] + (m[8] ? '\n' + m[8].map(function(e){ return e[1]; }).join('\n') : ''); });
+  var HINTS = {word: 'cat finds \u201ccat\u201d but not \u201clocation\u201d. Use * for any letters (cat* finds cats, catering) and ? for one letter.',
+               part: 'cat also finds \u201clocation\u201d and \u201ccatering\u201d.',
+               re: 'A JavaScript regular expression, not case-sensitive, e.g. \\bcats?\\b or \\d{3}-\\d{4}.'};
+  var W = '[\\p{L}\\p{N}_]';                         // a letter or digit in any language
+  // Returns {res: [RegExp...], err: message}. Every regex must match for a message to count.
+  function matchers(){
+    var q = $('q').value, mode = $('mode').value;
+    if (!q.trim()) return {res: []};
+    if (mode === 're') { try { return {res: [new RegExp(q, 'iu')]}; } catch (e) { return {res: [], err: e.message}; } }
+    return {res: terms(q).map(function(t){
+      var e = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+      if (mode === 'word') e = '(?<!' + W + ')' + e.replace(/\\\*/g, W + '*').replace(/\\\?/g, W) + '(?!' + W + ')';
+      return new RegExp(e, 'iu'); })};
+  }
+  function ranges(t, res){                              // [start, end) of every match, merged
+    var out = [];
+    res.forEach(function(r){ var g = new RegExp(r.source, 'giu'), x, n = 0;
+      while ((x = g.exec(t)) && n++ < 200) { if (!x[0].length) { g.lastIndex++; continue; } out.push([x.index, x.index + x[0].length]); } });
+    out.sort(function(a, b){ return a[0] - b[0]; });
+    var m = [];
+    out.forEach(function(r){ if (m.length && r[0] <= m[m.length - 1][1]) m[m.length - 1][1] = Math.max(m[m.length - 1][1], r[1]); else m.push(r); });
+    return m;
+  }
   function previews(m){
     if (!m[7] || !$('pv').checked) return '';
     return "<div class='pv'>" + m[7].map(function(a){
@@ -564,10 +592,10 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   function earlier(m, ts){
     if (!m[8]) return '';
-    var hit = ts.some(function(t){ return m[8].some(function(e){ return e[1].toLowerCase().indexOf(t) >= 0; }); });
+    var hit = ts.length && m[8].some(function(e){ return ranges(e[1], ts).length; });
     return "<details class='eh'" + (hit ? " open" : "") + "><summary>Edited " + m[8].length + " time" + (m[8].length === 1 ? '' : 's') +
       ": show earlier text</summary><ol>" + m[8].map(function(e, i){
-        return "<li><span class='dt'>" + esc(e[0]) + "</span> " + mark(esc(e[1]), ts) + (i ? '' : ' <b>(original)</b>') + "</li>"; })
+        return "<li><span class='dt'>" + esc(e[0]) + "</span> " + mark(e[1], ts) + (i ? '' : ' <b>(original)</b>') + "</li>"; })
       .join('') + "</ol></details>";
   }
   var dl = $('convlist'); CONVS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; dl.appendChild(o); });
@@ -584,17 +612,21 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   function terms(s){ var out=[], re=/"([^"]+)"|(\S+)/g, m; while((m=re.exec(s.toLowerCase()))) out.push(m[1]||m[2]); return out; }
   function snippet(t, ts){
     if (t.length <= 400) return t;
-    var i = ts.length ? t.toLowerCase().indexOf(ts[0]) : 0; i = Math.max(0, i - 150);
+    var r = ts.length ? ranges(t, ts) : [], i = Math.max(0, (r.length ? r[0][0] : 0) - 150);
     return (i ? '…' : '') + t.substr(i, 400) + (i + 400 < t.length ? '…' : '');
   }
-  function mark(html, ts){
-    ts.forEach(function(t){ if (!t) return; var e = esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      html = html.replace(new RegExp('(' + e + ')(?![^<]*>)', 'gi'), '<mark>$1</mark>'); });
-    return html;
+  function mark(t, ts){                                 // escape plain text, highlighting the matches
+    if (!ts.length) return esc(t);
+    var out = '', at = 0;
+    ranges(t, ts).forEach(function(r){ out += esc(t.slice(at, r[0])) + '<mark>' + esc(t.slice(r[0], r[1])) + '</mark>'; at = r[1]; });
+    return out + esc(t.slice(at));
   }
   function run(){
-    var ts = terms($('q').value), cv = $('conv').value.trim().toLowerCase(), cat = $('cat').value,
+    $('hint').textContent = HINTS[$('mode').value];
+    var mt = matchers(), ts = mt.res, cv = $('conv').value.trim().toLowerCase(), cat = $('cat').value,
         dir = $('dir').value, f = $('from').value, to = $('to').value, edOnly = $('ed').checked;
+    if (mt.err) { $('status').textContent = 'That regular expression isn\u2019t valid: ' + mt.err;
+      $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
     if (!ts.length && !cv && !f && !to && !edOnly) { $('status').textContent = MSGS.length.toLocaleString() +
       ' messages loaded. Type a word, pick a conversation, or choose dates to list messages.';
       $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
@@ -607,8 +639,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       if (to && m[1].substr(0,10) > to) continue;
       if (cv && c[0].toLowerCase().indexOf(cv) < 0) continue;
       if (edOnly && !m[8]) continue;
-      var ok = true, low = LOW[i];
-      for (var j = 0; j < ts.length; j++) if (low.indexOf(ts[j]) < 0) { ok = false; break; }
+      var ok = true, txt = TXT[i];
+      for (var j = 0; j < ts.length; j++) if (!ts[j].test(txt)) { ok = false; break; }
       if (ok) hits.push(m);
     }
     hits.sort(function(a,b){
@@ -619,7 +651,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       var c = CONVS[m[0]], link = c[1] + '#' + m[5];
       return "<tr class='" + (m[2] ? 'sent' : '') + "'><td class='d'><a href='" + encodeURI(link) + "'>" + esc(m[1]) + "</a></td>" +
         "<td class='c'><a href='" + encodeURI(c[1]) + "'>" + esc(c[0]) + "</a></td><td class='c'>" + esc(m[3]) + "</td>" +
-        "<td class='t'>" + mark(esc(snippet(m[4], ts)), ts) +
+        "<td class='t'>" + mark(snippet(m[4], ts), ts) +
         (m[6] ? " <span class='gonetag'>no longer on phone</span>" : "") + previews(m) + earlier(m, ts) + "</td></tr>"; });
     $('res').tBodies[0].innerHTML = rows.join('');
     last = hits; $('csv').style.display = hits.length ? '' : 'none';
@@ -629,7 +661,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   function later(){ clearTimeout(timer); timer = setTimeout(run, 200); }
   ['q','conv'].forEach(function(id){ $(id).addEventListener('input', later); });
-  ['cat','dir','from','to','pv','ed'].forEach(function(id){ $(id).addEventListener('change', run); });
+  ['cat','dir','from','to','pv','ed','mode'].forEach(function(id){ $(id).addEventListener('change', run); });
   document.querySelectorAll('#res thead th').forEach(function(th){
     th.addEventListener('click', function(){
       var k = +th.getAttribute('data-k'); sortAsc = (k === sortK) ? !sortAsc : k !== 1; sortK = k;
@@ -639,6 +671,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   document.querySelector('#res thead th[data-k="1"]').classList.add('desc');
   var p = new URLSearchParams(location.search);
   if (p.get('q')) $('q').value = p.get('q');
+  if (p.get('mode')) $('mode').value = p.get('mode');
   if (p.get('cat') !== null) $('cat').value = p.get('cat');
   run();
 })();

@@ -72,7 +72,10 @@ shows the phone number used, and a divider marks where a contact switched number
 ### Search across every message
 
 Offline search with filters for conversation, people or automated, sent or received, and dates.
-Click a date to jump to that message. You don't need a search word: pick just a date range (and,
+Click a date to jump to that message. Words match **whole words** by default, so "cat" finds
+"cat" and "cat's" but not "location". Use `*` for any letters (`cat*` finds cats and catering) and
+`?` for one letter. Switch to **Anywhere in a word** to match parts of words, or **Regular
+expression** for patterns such as `\bcats?\b` or `\d{3}-\d{4}`. You don't need a search word: pick just a date range (and,
 for example, **Received**) to list every message from those days. **Save all matches as CSV**
 downloads every match, not only the first 500 shown. Photos and link previews show as thumbnails (untick
 **Previews** to hide them). **Edited messages only** lists edited messages; their earlier versions

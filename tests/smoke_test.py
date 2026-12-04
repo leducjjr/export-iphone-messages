@@ -80,6 +80,9 @@ def main():
     smsgs = json.loads(sd.split("window.MSGS=", 1)[1].rstrip().rstrip(";"))
     g5 = next(m for m in smsgs if m[5] == "gg5")
     check(g5[8] and g5[8][0][1] == "Edited mesage", "search data carries earlier versions of edited messages")
+    sp = (archive / "search.html").read_text(encoding="utf-8")
+    check("<option value='word' selected>Whole words</option>" in sp and "value='re'" in sp,
+          "search offers whole words (default), anywhere in a word, and regular expressions")
     g3 = next(m for m in smsgs if m[5] == "gg3")
     check(g3[7] and g3[7][0][1].startswith("attachments/") and (archive / g3[7][0][1]).exists(),
           "search data carries a working image preview for saved photos")

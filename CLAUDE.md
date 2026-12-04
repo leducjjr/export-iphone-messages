@@ -171,7 +171,10 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   dropped.
 - A `--since` run is partial, so it **never** marks messages as removed.
 - **Search data** is a JS file with compact arrays (`window.CONVS`, `window.MSGS`). Results are
-  capped at 500 rows for speed. Words are ANDed. `"quotes"` search for an exact phrase.
+  capped at 500 rows for speed. Words are ANDed. `"quotes"` search for an exact phrase. Match mode:
+  whole words (default; Unicode-aware lookarounds `(?<![\p{L}\p{N}_])`, `*`/`?` wildcards), anywhere
+  in a word, or a regular expression (invalid ones show an error). Highlighting works on the raw text
+  (`ranges` → escape between matches), never by regex-replacing escaped HTML.
 
 ## Testing
 
