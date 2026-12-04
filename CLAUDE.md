@@ -230,6 +230,12 @@ hundred generated messages over several years in local time, and no test-only ed
 feature in the README tour has a screenshot. Re-run it after visible UI changes. Never use real screenshots: the repo
 is public.
 
+## Releases
+
+v1.0.0 published 2026-12-04 (tag on `main`, notes written on GitHub). The installers always pull
+`main`; releases are labelled snapshots people can watch. Number new ones `v1.0.x` for fixes and
+`v1.x.0` for features, with a short "what changed" list; use fenced code blocks for commands in the notes.
+
 ## Roadmap
 
 The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
