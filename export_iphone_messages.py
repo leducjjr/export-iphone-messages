@@ -520,10 +520,13 @@ SORT_FILTER_JS = r"""
 """
 
 SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search messages</title><style>/*CSS*/
-#res td.d{white-space:nowrap;color:#555;font-size:13px}#res td.c{font-size:13px}#res td.t{white-space:pre-wrap;word-break:break-word}
+#res td.d{white-space:nowrap;color:#555;font-size:13px}#res td.c{font-size:13px;max-width:200px;overflow-wrap:anywhere}#res td.t{white-space:pre-wrap;word-break:break-word}
 #res tr.sent td.t{color:#0a5bd6}#status{font-size:13px;color:#555;margin:6px 0}
 .opts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;margin:6px 0 10px}
 .opts input,.opts select{font-size:13px;padding:4px 6px;border:1px solid #ccc;border-radius:6px}
+.pv{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.pv img{height:90px;max-width:160px;object-fit:cover;border-radius:6px;display:block}
+.pv .tl{display:inline-flex;align-items:center;justify-content:center;height:60px;min-width:80px;padding:0 8px;background:#e8e8ec;
+  border-radius:6px;font-size:12px;color:#333;text-decoration:none}
 </style></head><body>
 <p><a href='index.html'>&larr; All conversations</a></p>
 <h1>Search messages</h1>
@@ -533,6 +536,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   <select id='cat'><option value=''>People &amp; automated</option><option value='people' selected>People only</option><option value='automated'>Automated only</option></select>
   <select id='dir'><option value=''>Sent &amp; received</option><option value='1'>Sent by me</option><option value='0'>Received</option></select>
   From <input type='date' id='from'> to <input type='date' id='to'>
+  <label><input type='checkbox' id='ed'> Edited messages only</label>
+  <label><input type='checkbox' id='pv' checked> Previews</label>
 </div>
 <div id='status'>Loading messages&hellip;</div>
 <p><button id='csv' type='button' style='display:none'>Save all matches as CSV</button></p>
@@ -542,13 +547,31 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
 (function(){
   var LIMIT = 500, $ = function(id){ return document.getElementById(id); };
   if (!window.MSGS) { $('status').textContent = 'search_data.js could not be loaded (keep it in the same folder as this page).'; return; }
-  var LOW = MSGS.map(function(m){ return m[4].toLowerCase(); });
+  // earlier versions of edited messages are searched too
+  var LOW = MSGS.map(function(m){ return (m[4] + (m[8] ? ' ' + m[8].map(function(e){ return e[1]; }).join(' ') : '')).toLowerCase(); });
+  function previews(m){
+    if (!m[7] || !$('pv').checked) return '';
+    return "<div class='pv'>" + m[7].map(function(a){
+      var h = esc(encodeURI(a[0]));
+      if (a[1]) return "<a href='" + h + "'><img loading='lazy' src='" + esc(encodeURI(a[1])) + "'></a>";
+      return "<a class='tl' href='" + h + "'>" + (a[2] === 'v' ? '&#9654; Video' : esc(a[0].split('.').pop().toUpperCase())) + "</a>";
+    }).join('') + "</div>";
+  }
+  function earlier(m, ts){
+    if (!m[8]) return '';
+    var hit = ts.some(function(t){ return m[8].some(function(e){ return e[1].toLowerCase().indexOf(t) >= 0; }); });
+    return "<details class='eh'" + (hit ? " open" : "") + "><summary>Edited " + m[8].length + " time" + (m[8].length === 1 ? '' : 's') +
+      ": show earlier text</summary><ol>" + m[8].map(function(e, i){
+        return "<li><span class='dt'>" + esc(e[0]) + "</span> " + mark(esc(e[1]), ts) + (i ? '' : ' <b>(original)</b>') + "</li>"; })
+      .join('') + "</ol></details>";
+  }
   var dl = $('convlist'); CONVS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; dl.appendChild(o); });
   var sortK = 1, sortAsc = false, timer = null, last = [];
   $('csv').addEventListener('click', function(){       // every match, not just the first 500 shown
     function q(v){ v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-    var lines = ['date_local,conversation,from,direction,message,no_longer_on_phone'].concat(last.map(function(m){
-      return [m[1], CONVS[m[0]][0], m[3], m[2] ? 'sent' : 'received', m[4], m[6] ? 'yes' : ''].map(q).join(','); }));
+    var lines = ['date_local,conversation,from,direction,message,earlier_versions,no_longer_on_phone'].concat(last.map(function(m){
+      var ev = m[8] ? m[8].map(function(e){ return e[0] + ': ' + e[1]; }).join(' | ') : '';
+      return [m[1], CONVS[m[0]][0], m[3], m[2] ? 'sent' : 'received', m[4], ev, m[6] ? 'yes' : ''].map(q).join(','); }));
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
     a.download = 'search_results.csv'; document.body.appendChild(a); a.click(); a.remove(); });
@@ -566,8 +589,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   function run(){
     var ts = terms($('q').value), cv = $('conv').value.trim().toLowerCase(), cat = $('cat').value,
-        dir = $('dir').value, f = $('from').value, to = $('to').value;
-    if (!ts.length && !cv && !f && !to) { $('status').textContent = MSGS.length.toLocaleString() +
+        dir = $('dir').value, f = $('from').value, to = $('to').value, edOnly = $('ed').checked;
+    if (!ts.length && !cv && !f && !to && !edOnly) { $('status').textContent = MSGS.length.toLocaleString() +
       ' messages loaded. Type a word, pick a conversation, or choose dates to list messages.';
       $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
     var hits = [];
@@ -578,6 +601,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       if (f && m[1].substr(0,10) < f) continue;
       if (to && m[1].substr(0,10) > to) continue;
       if (cv && c[0].toLowerCase().indexOf(cv) < 0) continue;
+      if (edOnly && !m[8]) continue;
       var ok = true, low = LOW[i];
       for (var j = 0; j < ts.length; j++) if (low.indexOf(ts[j]) < 0) { ok = false; break; }
       if (ok) hits.push(m);
@@ -591,7 +615,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       return "<tr class='" + (m[2] ? 'sent' : '') + "'><td class='d'><a href='" + encodeURI(link) + "'>" + esc(m[1]) + "</a></td>" +
         "<td class='c'><a href='" + encodeURI(c[1]) + "'>" + esc(c[0]) + "</a></td><td class='c'>" + esc(m[3]) + "</td>" +
         "<td class='t'>" + mark(esc(snippet(m[4], ts)), ts) +
-        (m[6] ? " <span class='gonetag'>no longer on phone</span>" : "") + "</td></tr>"; });
+        (m[6] ? " <span class='gonetag'>no longer on phone</span>" : "") + previews(m) + earlier(m, ts) + "</td></tr>"; });
     $('res').tBodies[0].innerHTML = rows.join('');
     last = hits; $('csv').style.display = hits.length ? '' : 'none';
     $('status').textContent = hits.length.toLocaleString() + ' match' + (hits.length === 1 ? '' : 'es') +
@@ -600,7 +624,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   function later(){ clearTimeout(timer); timer = setTimeout(run, 200); }
   ['q','conv'].forEach(function(id){ $(id).addEventListener('input', later); });
-  ['cat','dir','from','to'].forEach(function(id){ $(id).addEventListener('change', run); });
+  ['cat','dir','from','to','pv','ed'].forEach(function(id){ $(id).addEventListener('change', run); });
   document.querySelectorAll('#res thead th').forEach(function(th){
     th.addEventListener('click', function(){
       var k = +th.getAttribute('data-k'); sortAsc = (k === sortK) ? !sortAsc : k !== 1; sortK = k;
@@ -1237,9 +1261,21 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
             text = (text + " \U0001F4CE " + att_names).strip()
         if not text:
             continue
+        previews = []                                  # [href, image to show or "", kind: i=image v=video f=file]
+        for a in r.get("_atts") or []:
+            if not a.get("path"):
+                continue
+            ext = os.path.splitext(a["path"])[1].lower()
+            if a.get("thumb"):
+                previews.append([a["path"], a["thumb"], "i"])
+            elif ext in INLINE_IMAGE_EXT or ext == ".pluginpayloadattachment":
+                previews.append([a["path"], a["path"], "i"])
+            else:
+                previews.append([a["path"], "", "v" if ext in INLINE_VIDEO_EXT else "f"])
+        earlier = [list(e) for e in (r.get("_edits") or [])[:-1]]
         search_msgs.append([conv_index[r["conversation"]], (r["date_local"] or "")[:16], 1 if r["direction"] == "sent" else 0,
                             "Me" if r["direction"] == "sent" else pretty_number(r["sender"]), text, anchor_of(r),
-                            1 if r.get("on_phone") == "no" else 0])
+                            1 if r.get("on_phone") == "no" else 0, previews or 0, earlier or 0])
     write_file(site / "search_data.js",
                "window.CONVS=" + json.dumps(search_convs, ensure_ascii=False, separators=(",", ":")) +
                ";\nwindow.MSGS=" + json.dumps(search_msgs, ensure_ascii=False, separators=(",", ":")) + ";\n")

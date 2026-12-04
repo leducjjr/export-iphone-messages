@@ -75,6 +75,13 @@ def main():
     alex_page = (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
     check("Edited 2 times" in alex_page and "Edited mesage" in alex_page, "transcript shows earlier text of an edit")
     check("edits.html" in (archive / "index.html").read_text(encoding="utf-8"), "edited-messages report linked from the index")
+    sd = (archive / "search_data.js").read_text(encoding="utf-8")
+    smsgs = json.loads(sd.split("window.MSGS=", 1)[1].rstrip().rstrip(";"))
+    g5 = next(m for m in smsgs if m[5] == "gg5")
+    check(g5[8] and g5[8][0][1] == "Edited mesage", "search data carries earlier versions of edited messages")
+    g3 = next(m for m in smsgs if m[5] == "gg3")
+    check(g3[7] and g3[7][0][1].startswith("attachments/") and (archive / g3[7][0][1]).exists(),
+          "search data carries a working image preview for saved photos")
     sys.path.insert(0, str(REPO))
     import export_iphone_messages as xe
     check(xe.decode_edit_history(b"not a plist") == [] and xe.decode_edit_history(None) == [],
