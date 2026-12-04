@@ -447,6 +447,7 @@ nav.side{position:fixed;top:0;left:0;bottom:0;width:228px;overflow-y:auto;backgr
   padding:14px 10px;box-sizing:border-box;font-size:14px}
 nav.side .brand{display:block;font-weight:600;font-size:15px;color:#111;text-decoration:none;padding:4px 8px 8px}
 nav.side .brand span{display:block;font-weight:400;font-size:12px;color:#777}
+nav.side .brand .logo{float:left;width:34px;height:34px;margin:1px 9px 0 0}nav.side .brand::after{content:"";display:block;clear:both}
 nav.side h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:14px 8px 4px}
 nav.side a:not(.brand){display:block;padding:5px 8px;border-radius:6px;color:#0645ad;text-decoration:none}
 nav.side a:not(.brand):hover{background:#f0f0f5}nav.side a.cur{background:#e6efff;color:#111;font-weight:600}
@@ -970,8 +971,16 @@ def _retry(fn, attempts=8, delay=0.5):
             time.sleep(delay * (i + 1))
 
 
+# The app's logo: two speech bubbles on a blue tile (an original design; also docs/images/logo.svg).
+LOGO_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="logo-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d93f2"/><stop offset="1" stop-color="#1b5fc2"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#logo-g)"/><path d="M24 9h26a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6V15a6 6 0 0 1 6-6z" fill="#fff" opacity=".45"/><path d="M13 21h30a6 6 0 0 1 6 6v15a6 6 0 0 1-6 6H27l-9 7v-7h-5a6 6 0 0 1-6-6V27a6 6 0 0 1 6-6z" fill="#fff"/><rect x="14" y="29" width="26" height="4.5" rx="2.25" fill="#2275d8"/><rect x="14" y="37" width="17" height="4.5" rx="2.25" fill="#2275d8" opacity=".5"/></svg>')
+FAVICON = ("<link rel='icon' type='image/svg+xml' href='data:image/svg+xml,"
+           + urllib.parse.quote(LOGO_SVG, safe=" =:/\"") + "'>")
+
+
 def write_file(path, text, encoding="utf-8"):
     path = Path(path)
+    if path.suffix == ".html" and "<meta charset='utf-8'>" in text and "rel='icon'" not in text:
+        text = text.replace("<meta charset='utf-8'>", "<meta charset='utf-8'>" + FAVICON, 1)   # browser-tab icon
     _retry(lambda: path.write_text(text, encoding=encoding, newline=""))
 
 
@@ -1752,7 +1761,8 @@ SITE = {"latest": "", "device": ""}            # set by run_export: newest run f
 
 def sidebar(prefix=""):
     """The left-side panel. prefix = path from the page to the Archive folder ('', '../' or '../Archive/')."""
-    out = [f"<nav class='side'><a class='brand' href='{prefix}index.html'>Messages archive"
+    out = [f"<nav class='side'><a class='brand' href='{prefix}index.html'>{LOGO_SVG.replace('<svg ', '<svg class=logo ', 1)}"
+           "Messages archive"
            + (f"<span>{html.escape(SITE['device'])}</span>" if SITE["device"] else "") + "</a>"]
     for group, items in NAV:
         out.append(f"<h4>{group}</h4>")
@@ -2960,7 +2970,7 @@ def run_export(args):
         new_guids = {r["guid"] for r in records if r["guid"] and r["guid"] not in prev["guids"]}
     wn = build_whats_new(prev, records, arch_rows, convs, new_guids, handles, contacts, out, stamp, b,
                          since_used=bool(args.since), link_prefix="../Archive/")
-    (out / "whats_new.html").write_text(wn["html"].replace("/*CSS*/", CSS).replace("/*JS*/", SORT_FILTER_JS),
+    write_file(out / "whats_new.html", wn["html"].replace("/*CSS*/", CSS).replace("/*JS*/", SORT_FILTER_JS),
                                         encoding="utf-8")
 
     # ---- the archive site (index, transcripts, search) and the archive CSVs
@@ -2990,7 +3000,7 @@ def run_export(args):
     write_csv(archive_dir / "messages.csv", all_records)
 
     # ---- small index for this export folder, and exports/index.html -> archive
-    (out / "index.html").write_text(
+    write_file(out / "index.html",
         f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export {stamp}</title><style>{CSS}</style></head>"
         f"<body class='side'>{sidebar('../Archive/')}"
         f"<h1>Export {html.escape(stamp)}</h1><p class='meta'>Backup made {b['last_backup'].astimezone():%Y-%m-%d %H:%M} "

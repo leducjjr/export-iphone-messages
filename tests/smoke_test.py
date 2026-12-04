@@ -87,6 +87,7 @@ def main():
                  archive / "evidence.html", archive / convs["Alex Rivera"]["file"], first / "whats_new.html", first / "index.html"]:
         t = page.read_text(encoding="utf-8")
         check("<nav class='side'>" in t and "Reports: " not in t, f"left-side panel replaces the old header on {page.name}")
+        check("rel='icon'" in t and "data:image/svg+xml" in t and "class=logo" in t, f"logo and tab icon on {page.name}")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")
     g3 = next(m for m in smsgs if m[5] == "gg3")

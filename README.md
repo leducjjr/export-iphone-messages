@@ -1,4 +1,8 @@
+<img src="docs/images/logo.svg" alt="" width="72" align="left">
+
 # export_iphone_messages
+
+<br clear="left">
 
 A repeatable, free export of iPhone **Messages** (iMessage, SMS, RCS) on a Windows PC
 (Mac and Linux work too; see [Mac and Linux](#mac-and-linux)).

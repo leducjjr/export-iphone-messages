@@ -125,6 +125,10 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    (groups of pages; `@latest` = the newest run's what's new and folder, from `SITE['latest']`, set in
    `run_export` before anything is rendered). A small script highlights the open page. **Add every new
    page to `NAV`.** Pages use `<body class='side'>`; the panel is hidden in print.
+   **Logo**: `LOGO_SVG` (original design, two speech bubbles on a blue tile; copy in
+   `docs/images/logo.svg` / `logo.png`, keep them in sync). `write_file` adds it as the tab icon
+   (`FAVICON`, an SVG data URI) to every `.html` page, and the panel shows it next to the title.
+   Don't make it resemble Apple's green Messages icon.
 8c. **Integrity**: `write_integrity` writes `<run>/integrity.json` after the summary (SHA-256 of every
    run-folder file, the backup source files read, the run's archive attachments via
    `attachment_hashes` (cached in `Archive/attachment_hashes.csv`, hashed once), the script itself,
