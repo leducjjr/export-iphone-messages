@@ -245,7 +245,10 @@ is public.
 
 ## Releases
 
-v1.0.0 published 2026-12-04 (tag on `main`, notes written on GitHub). The installers always pull
+v1.0.0 and v1.1.0 (date panel, exact conversation match, encrypted-backup docs) published
+2026-12-04 (tags on `main`, notes written on GitHub; Claude Code sessions can't create releases, so
+draft the notes in Markdown and the owner publishes them). **Unreleased, for the next release
+notes:** sticky date (with weekday) in transcripts. The installers always pull
 `main`; releases are labelled snapshots people can watch. Number new ones `v1.0.x` for fixes and
 `v1.x.0` for features, with a short "what changed" list; use fenced code blocks for commands in the notes.
 
