@@ -1291,15 +1291,163 @@ def thumb_rel(path):
     return "thumbs/" + path.split("/", 1)[-1] + ".jpg"
 
 
-def make_thumbnails(site, recs, enabled=True):
+def _wic_converter():
     """
-    Optional: with `pip install pillow pillow-heif`, make a small JPEG for each saved HEIC/TIFF photo,
-    once (kept in Archive/thumbs). Sets a['thumb'] on attachments that have one. Never required.
+    Windows only: decode with Windows' own image codecs (WIC, windowscodecs.dll) through ctypes and
+    save a JPEG. Nothing to install and nothing unsigned to load, so Smart App Control allows it.
+    HEIC needs the "HEIF Image Extensions" (and "HEVC Video Extensions") from the Microsoft Store,
+    which most PCs already have. Raises OSError if WIC itself is unavailable.
+    """
+    import ctypes
+    import uuid
+    from ctypes import POINTER, WINFUNCTYPE, byref, c_double, c_int, c_ubyte, c_uint, c_ulong, c_ushort, c_void_p
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("d1", c_ulong), ("d2", c_ushort), ("d3", c_ushort), ("d4", c_ubyte * 8)]
+
+    def guid(text):
+        g = GUID()
+        ctypes.memmove(byref(g), uuid.UUID(text).bytes_le, 16)
+        return g
+
+    HR = ctypes.HRESULT                               # raises OSError on a failed HRESULT
+    PP = POINTER(c_void_p)
+
+    def com(obj, index, argtypes, *args, restype=HR):
+        vtable = ctypes.cast(obj, POINTER(PP))[0]
+        return WINFUNCTYPE(restype, c_void_p, *argtypes)(vtable[index])(obj, *args)
+
+    ole32 = ctypes.windll.ole32
+    ole32.CoInitializeEx.restype = ctypes.c_long     # S_FALSE / 'changed mode' are fine
+    ole32.CoInitializeEx(None, 0)
+    ole32.CoCreateInstance.argtypes = [POINTER(GUID), c_void_p, wintypes.DWORD, POINTER(GUID), PP]
+    ole32.CoCreateInstance.restype = HR
+    factory = c_void_p()
+    ole32.CoCreateInstance(byref(guid("cacaf262-9370-4615-a13b-9f5539da4c0a")), None, 1,   # CLSID_WICImagingFactory
+                           byref(guid("ec5ec8a9-c395-4314-9c77-54d7a935ff70")), byref(factory))
+    JPEG = guid("19e4a5aa-5662-4fc5-a0c0-1758028e1057")       # GUID_ContainerFormatJpeg
+    BGR24 = "6fddc324-4e03-4bfe-b185-3d77768dc90c"             # GUID_WICPixelFormat24bppBGR
+    # EXIF orientation -> WICBitmapTransformOptions (rotations are clockwise; 8 = flip horizontal)
+    TRANSFORM = {2: 8, 3: 2, 4: 16, 5: 3 | 8, 6: 1, 7: 1 | 8, 8: 3}
+
+    def convert(src, dest):
+        objs = []
+
+        def new():
+            p = c_void_p()
+            objs.append(p)
+            return p
+
+        def size(obj):
+            w, h = c_uint(), c_uint()
+            com(obj, 3, [POINTER(c_uint), POINTER(c_uint)], byref(w), byref(h))   # GetSize
+            return w.value, h.value
+
+        def orientation(frame):
+            reader = new()
+            try:
+                com(frame, 8, [PP], byref(reader))                                # GetMetadataQueryReader
+                pv = (c_ubyte * 24)()                                             # PROPVARIANT
+                com(reader, 5, [wintypes.LPCWSTR, c_void_p], "System.Photo.Orientation", ctypes.addressof(pv))
+            except OSError:
+                return 1
+            vt = pv[0] | pv[1] << 8
+            return pv[8] | pv[9] << 8 if vt == 18 else 1                          # VT_UI2
+
+        tmp = dest.with_name(dest.name + ".part")
+        ok = False
+        try:
+            dec = new()
+            com(factory, 3, [wintypes.LPCWSTR, c_void_p, wintypes.DWORD, c_int, PP],   # CreateDecoderFromFilename
+                str(src), None, 0x80000000, 0, byref(dec))
+            frame = new()
+            com(dec, 13, [c_uint, PP], 0, byref(frame))                           # GetFrame(0)
+            source = frame
+            w, h = size(frame)
+            scale = min(1.0, 480 / max(w, h, 1))
+            if scale < 1:
+                scaler = new()
+                com(factory, 11, [PP], byref(scaler))                             # CreateBitmapScaler
+                com(scaler, 8, [c_void_p, c_uint, c_uint, c_int], source,
+                    max(1, round(w * scale)), max(1, round(h * scale)), 3)        # Fant
+                source = scaler
+            transform = TRANSFORM.get(orientation(frame), 0)
+            if transform:
+                rot = new()
+                com(factory, 13, [PP], byref(rot))                                # CreateBitmapFlipRotator
+                com(rot, 8, [c_void_p, c_int], source, transform)
+                source = rot
+            conv = new()
+            com(factory, 10, [PP], byref(conv))                                   # CreateFormatConverter
+            fmt = guid(BGR24)
+            com(conv, 8, [c_void_p, POINTER(GUID), c_int, c_void_p, c_double, c_int], source, byref(fmt), 0, None, 0.0, 0)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            stream = new()
+            com(factory, 14, [PP], byref(stream))                                 # CreateStream
+            com(stream, 15, [wintypes.LPCWSTR, wintypes.DWORD], str(tmp), 0x40000000)   # InitializeFromFilename
+            enc = new()
+            com(factory, 8, [POINTER(GUID), c_void_p, PP], byref(JPEG), None, byref(enc))   # CreateEncoder
+            com(enc, 3, [c_void_p, c_int], stream, 2)                             # Initialize, no cache
+            fenc, bag = new(), new()
+            com(enc, 10, [PP, PP], byref(fenc), byref(bag))                       # CreateNewFrame
+            com(fenc, 3, [c_void_p], bag)                                         # Initialize (default quality)
+            com(fenc, 4, [c_uint, c_uint], *size(conv))                           # SetSize
+            fmt2 = guid(BGR24)
+            com(fenc, 6, [POINTER(GUID)], byref(fmt2))                            # SetPixelFormat
+            com(fenc, 11, [c_void_p, c_void_p], conv, None)                       # WriteSource
+            com(fenc, 12, [])                                                     # Commit frame
+            com(enc, 11, [])                                                      # Commit file
+            ok = True
+        finally:
+            for p in reversed(objs):                                              # releases the file too
+                if p.value:
+                    com(p, 2, [], restype=c_ulong)
+            if ok:
+                os.replace(tmp, dest)
+            elif tmp.exists():
+                tmp.unlink()
+
+    return convert
+
+
+def _thumb_converters():
+    """Available ways to make a thumbnail, best first, plus why any expected one couldn't load."""
+    import importlib.util
+    convs, errors = [], []
+    if sys.platform == "win32":
+        try:
+            convs.append(("Windows", _wic_converter()))
+        except Exception as e:
+            errors.append(f"Windows image decoder: {type(e).__name__}: {e}")
+    try:
+        from PIL import Image, ImageOps
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+
+        def pil(src, dest):
+            with Image.open(src) as im:
+                im = ImageOps.exif_transpose(im)
+                im.thumbnail((480, 480))
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                im.convert("RGB").save(dest, "JPEG", quality=80)
+        convs.append(("pillow-heif", pil))
+    except Exception as e:                            # not installed, or installed but blocked from loading
+        if importlib.util.find_spec("pillow_heif") or importlib.util.find_spec("PIL"):
+            errors.append(f"pillow-heif: {type(e).__name__}: {e}")
+    return convs, errors
+
+
+def make_thumbnails(site, recs, enabled=True, converters=None):
+    """
+    Make a small JPEG for each saved HEIC/TIFF photo, once (kept in Archive/thumbs), so browsers can
+    show it. Windows uses its own image codecs; elsewhere (or as a fallback) the optional
+    pillow + pillow-heif packages. Sets a['thumb'] on attachments that have one. Never required.
     """
     todo = [a for m in recs for a in (m.get("_atts") or [])
             if a.get("path") and os.path.splitext(a["path"])[1].lower() in THUMB_EXT]
     stats = {"heic_photos": len(todo), "thumbnails_made": 0, "thumbnail_failures": 0, "available": False,
-             "load_error": ""}
+             "load_error": "", "made_by": {}, "last_error": ""}
     for a in todo:                                   # thumbnails made by earlier runs
         if (site / thumb_rel(a["path"])).exists():
             a["thumb"] = thumb_rel(a["path"])
@@ -1307,31 +1455,28 @@ def make_thumbnails(site, recs, enabled=True):
     if not enabled or not missing:
         stats["available"] = bool(todo) and not missing
         return stats
-    try:
-        from PIL import Image, ImageOps
-        import pillow_heif
-        pillow_heif.register_heif_opener()
-    except Exception as e:                            # not installed, or installed but blocked from loading
-        import importlib.util
-        if importlib.util.find_spec("pillow_heif") or importlib.util.find_spec("PIL"):
-            stats["load_error"] = f"{type(e).__name__}: {e}"
+    convs, errors = converters if converters is not None else _thumb_converters()
+    stats["load_error"] = "; ".join(errors)
+    if not convs:
         return stats
     stats["available"] = True
     log(f"  Making {len(missing):,} photo thumbnail(s) for HEIC/TIFF photos (first run only)...")
     for i, a in enumerate(missing, 1):
-        dest = site / thumb_rel(a["path"])
-        try:
-            with Image.open(site / a["path"]) as im:
-                im = ImageOps.exif_transpose(im)
-                im.thumbnail((480, 480))
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                im.convert("RGB").save(dest, "JPEG", quality=80)
-            a["thumb"] = thumb_rel(a["path"])
-            stats["thumbnails_made"] += 1
-        except Exception:                            # a damaged or unusual file: keep the plain tile
+        for name, convert in convs:
+            try:
+                convert(site / a["path"], site / thumb_rel(a["path"]))
+                a["thumb"] = thumb_rel(a["path"])
+                stats["thumbnails_made"] += 1
+                stats["made_by"][name] = stats["made_by"].get(name, 0) + 1
+                break
+            except Exception as e:                   # a damaged or unsupported file: try the next way
+                stats["last_error"] = f"{name}: {type(e).__name__}: {e}"
+        else:
             stats["thumbnail_failures"] += 1
         if i % 250 == 0:
             log(f"    {i:,} / {len(missing):,}")
+    if stats["made_by"]:
+        log("    made with " + ", ".join(f"{k} ({v:,})" for k, v in stats["made_by"].items()))
     return stats
 
 
@@ -2246,15 +2391,23 @@ def run_export(args):
     # ---- the archive site (index, transcripts, search) and the archive CSVs
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
     thumb_stats = make_thumbnails(archive_dir, all_records, enabled=not args.no_thumbnails)
-    if thumb_stats["load_error"] and not args.no_thumbnails:
-        log(f"  Note: pillow-heif is installed but couldn't load, so HEIC photos get no thumbnails "
-            f"({thumb_stats['load_error'][:120]}). On Windows this is usually Smart App Control blocking "
-            f"its files. Everything else in this run is unaffected.")
-    elif thumb_stats["heic_photos"] and not thumb_stats["available"] and not args.no_thumbnails:
-        log(f"  Tip: {thumb_stats['heic_photos']:,} HEIC photos can't be previewed in a browser. "
-            f"Run  py -m pip install pillow pillow-heif  once to add thumbnails.")
+    if not args.no_thumbnails and thumb_stats["heic_photos"]:
+        if thumb_stats["load_error"]:
+            log(f"  Note: {thumb_stats['load_error'][:200]}" + (
+                " (on Windows this is usually Smart App Control blocking pillow-heif; not needed there)."
+                if "pillow-heif" in thumb_stats["load_error"] and sys.platform == "win32" else ""))
+        if not thumb_stats["available"]:
+            log(f"  Tip: {thumb_stats['heic_photos']:,} HEIC photos can't be previewed in a browser. "
+                + ("Install 'HEIF Image Extensions' from the Microsoft Store to add thumbnails."
+                   if sys.platform == "win32" else
+                   "Run  python3 -m pip install pillow pillow-heif  once to add thumbnails."))
     if thumb_stats["thumbnail_failures"]:
-        warnings.append(f"{thumb_stats['thumbnail_failures']} photo(s) could not be turned into a thumbnail.")
+        if not thumb_stats["thumbnails_made"] and sys.platform == "win32":
+            warnings.append(f"No HEIC thumbnails could be made ({thumb_stats['last_error'][:160]}). Windows needs "
+                            f"'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store to read HEIC.")
+        else:
+            warnings.append(f"{thumb_stats['thumbnail_failures']} photo(s) could not be turned into a thumbnail "
+                            f"({thumb_stats['last_error'][:160]}).")
     warnings.extend(render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp))
     report_stats = build_reports(archive_dir, all_records, arch_rows, arch_convs, contacts, b)
     report_stats["thumbnails"] = thumb_stats

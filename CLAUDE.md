@@ -42,10 +42,12 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 - **No personal data in this repo.** It is public. Never commit exports, `sms.db`, address books,
   real names or phone numbers, or `conversation_categories.csv`. Tests use only the made-up data in
   `tests/make_mock_backup.py`.
-- **Standard library only**, Python 3.9+. No pip installs required to run. The one exception is
-  optional: `make_thumbnails` imports `pillow` + `pillow-heif` inside a `try` and, when present, writes
-  cached JPEG thumbnails of HEIC/TIFF photos to `Archive/thumbs/<conv>/<file>.jpg` (`a['thumb']`).
-  Without them the run behaves exactly as before and logs a tip. Never make them required.
+- **Standard library only**, Python 3.9+. No pip installs required to run. HEIC/TIFF thumbnails
+  (`make_thumbnails`, cached in `Archive/thumbs/<conv>/<file>.jpg`, `a['thumb']`) try, in order:
+  `_wic_converter` on Windows (Windows' own codecs through `ctypes` COM vtable calls; Smart App
+  Control blocks unsigned pillow-heif `.pyd` files, so this is the Windows default), then optional
+  `pillow` + `pillow-heif`. Each file falls back to the next converter. Without any, the run
+  behaves as before and logs a tip. Never make a package required.
 - **Never modify the backup.** Databases are copied into `raw/` and read from the copy.
 - **Each run makes a new `Messages_*` folder.** Never edit earlier ones.
 - **The archive never loses messages.** Only `merge` writes to `archive.db`. It upserts by guid and

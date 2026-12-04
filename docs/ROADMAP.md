@@ -21,7 +21,7 @@ Status: **Done** · **Next** · **Planned**
 | – | **Export history** | `history.html` / `history.csv`: every run with links to its folder and what's new; kept in `archive.db` so cleaned-up runs stay listed. |
 | 10 | **Possible spam** | `spam.html` / `spam.csv`: unknown 1:1 senders never answered, scored (email/international +2, link +1, one-off +1, deleted +1). |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
-| – | **HEIC photo previews** | Optional: with `pillow` + `pillow-heif` installed, HEIC photos get cached JPEG thumbnails (`Archive/thumbs`) on the attachments page and in transcripts. |
+| – | **HEIC photo previews** | Windows decodes with its own codecs (no install); Mac/Linux use optional `pillow` + `pillow-heif`. Cached JPEG thumbnails (`Archive/thumbs`) on the attachments page and in transcripts. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned

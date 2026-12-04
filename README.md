@@ -7,8 +7,8 @@ ever exported goes into one cumulative **archive**, with readable transcripts, o
 across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder
 with a "what's new since last time" report.
 
-No third-party software, no cloud service, Python standard library only. (One optional add-on
-makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#optional-heic-photo-previews).)
+No third-party software, no cloud service, Python standard library only. (On Mac and Linux, one optional add-on
+makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-previews).)
 
 ---
 
@@ -90,8 +90,8 @@ table. Hover for numbers, and pick one conversation to see just that person or g
 
 Every photo, video, voice message, link preview and file, with a clickable preview, its type,
 date, conversation and sender. Filter by type, by saved vs. iCloud-only, or by name. Photos show a
-thumbnail and videos their first frame (loaded as you scroll). iPhone HEIC photos get a JPEG
-thumbnail if the [optional add-on](#optional-heic-photo-previews) is installed. Other formats the
+thumbnail and videos their first frame (loaded as you scroll). iPhone HEIC photos show a JPEG
+thumbnail (see [HEIC photo previews](#heic-photo-previews)). Other formats the
 browser can't display, such as some iPhone videos, show a labelled tile that still opens the file. iCloud-only items keep their name and date so they can be matched to iCloud for Windows.
 
 ![Attachments](docs/images/attachments.png)
@@ -333,34 +333,33 @@ Add these after the file name in the `.bat`, or run `py export_iphone_messages.p
 | `--backup PATH` | Use a specific backup folder instead of the newest one, for example `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>`. |
 | `--since YYYY-MM-DD` | Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run. |
 | `--no-attachments` | Don't copy photos, videos or files, which makes it much faster and smaller. |
-| `--no-thumbnails` | Don't make JPEG thumbnails for HEIC photos (only matters if the add-on is installed). |
+| `--no-thumbnails` | Don't make JPEG thumbnails for HEIC photos. |
 | `--no-compare` | Skip the what's-new comparison with the previous export. |
 | `--keep-days N` | Delete daily folders older than N days (default 30; `0` = keep all). |
 | `--categories PATH` | Category overrides file. Default: `conversation_categories.csv` next to the script. |
 | `--scheduled` | No "Press any key" at the end. Use this from Task Scheduler. |
 | `--list-backups` | List the backups found and exit. |
 
-### Optional: HEIC photo previews
+### HEIC photo previews
 
-iPhones save most photos as HEIC, which Chrome, Edge and Firefox can't show. Python can't read HEIC
-on its own, so the script works without it and shows those photos as a labelled tile. To get real
-previews, install two free packages once (needs Python 3.11 or newer):
+iPhones save most photos as HEIC, which Chrome, Edge and Firefox can't show, so the script makes a
+small JPEG thumbnail of each saved HEIC photo in `Archive\thumbs\`. The first run can take a few
+minutes for thousands of photos. Later runs only convert new photos. The thumbnails appear on the
+attachments page and in the conversations, and clicking one opens the original photo.
 
-```
-py -m pip install pillow pillow-heif
-```
+- **Windows:** nothing to install. The script uses Windows' own photo decoder, the same one the
+  Photos app uses. It needs **HEIF Image Extensions** and **HEVC Video Extensions** from the
+  Microsoft Store, which most PCs already have. If they're missing, the run says so.
+- **Mac and Linux:** install two free packages once (Python 3.11 or newer):
+  `python3 -m pip install pillow pillow-heif`.
 
-The next run makes a small JPEG thumbnail for each saved HEIC photo in `Archive\thumbs\`. The
-first run can take a few minutes for thousands of photos. Later runs only convert new photos.
-The thumbnails appear on the attachments page and in the conversations, and clicking one opens the
-original photo. If the packages aren't installed, the run prints a one-line tip and carries on.
+Without a decoder, the run prints a one-line tip and carries on, and HEIC photos show as a labelled
+tile. Use `--no-thumbnails` to skip this step.
 
-**Windows Smart App Control.** On PCs with Smart App Control turned on, Windows may show "Part of
-this app has been blocked" and refuse to load pillow-heif's compiled files, because they aren't
-digitally signed. The export still finishes normally. You just get no HEIC thumbnails, and the run
-prints a note saying pillow-heif couldn't load. The setting is in **Windows Security > App & browser
-control > Smart App Control**. Leaving it on is the safer choice. On older Windows 11 builds,
-turning it off can't be undone without reinstalling Windows.
+**Windows Smart App Control.** On PCs with Smart App Control turned on, Windows blocks the
+pillow-heif package ("Part of this app has been blocked") because its files aren't digitally
+signed. You don't need pillow-heif on Windows, so you can ignore that or uninstall it with
+`py -m pip uninstall pillow-heif`.
 
 ### Running on a schedule (Task Scheduler)
 

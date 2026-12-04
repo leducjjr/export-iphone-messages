@@ -205,6 +205,23 @@ def main():
         st = exp.make_thumbnails(WORK / "nothumbs_site", [{"_atts": [{"path": "attachments/x/a.HEIC"}]}])
     finally:
         builtins.__import__ = real_import
+    # converters are tried in order: a failing one (e.g. Windows without the HEIF codec) falls back to the next
+    site2 = WORK / "fallback_site"
+    (site2 / "attachments/x").mkdir(parents=True)
+    (site2 / "attachments/x/a.HEIC").write_bytes(b"x")
+    def failing(src, dest):
+        raise OSError("component not found")
+    def working(src, dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"\xff\xd8")
+    recs2 = [{"_atts": [{"path": "attachments/x/a.HEIC"}]}]
+    st2 = exp.make_thumbnails(site2, recs2, converters=([("Windows", failing), ("pillow-heif", working)], []))
+    check(st2["made_by"] == {"pillow-heif": 1} and recs2[0]["_atts"][0]["thumb"] == "thumbs/x/a.HEIC.jpg",
+          "a thumbnail method that fails falls back to the next one")
+    recs3 = [{"_atts": [{"path": "attachments/x/b.HEIC"}]}]
+    st3 = exp.make_thumbnails(site2, recs3, converters=([("Windows", failing)], []))
+    check(st3["thumbnail_failures"] == 1 and "component not found" in st3["last_error"],
+          "when every method fails the reason is kept for the warning")
     if has_heif:
         check("Application Control" in st["load_error"] and not st["available"],
               "pillow-heif blocked from loading is reported as blocked, not as 'not installed'")
