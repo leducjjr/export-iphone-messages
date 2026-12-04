@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT  (see LICENSE)
 # Installs or updates "export_iphone_messages" on a Mac or Linux PC. Paste into Terminal:
 #
 #     curl -fsSL https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.sh | sh

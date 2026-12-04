@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT  (see LICENSE)
 <#
   Installs, updates or removes "export_iphone_messages" for the current Windows user.
 

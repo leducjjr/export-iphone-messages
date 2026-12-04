@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT  (see LICENSE; https://github.com/leducjjr/export_iphone_messages)
 """
 export_iphone_messages.py
 

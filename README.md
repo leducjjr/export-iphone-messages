@@ -697,6 +697,13 @@ This is handy for scheduled exports.
 - **Privacy:** exports contain your private messages. Keep them out of this repository
   (`exports/` is git-ignored) and be careful where they sync.
 
+## License
+
+[MIT](LICENSE): free to use, copy, change and share, including commercially, as long as the copyright
+and license notice stay with it. The software comes **without any warranty**: check important
+exports yourself, and see [Using exports as evidence](#using-exports-as-evidence) for what it can
+and can't show.
+
 ## Acknowledgements
 
 - [imessage-exporter](https://github.com/ReagentX/imessage-exporter) by ReagentX documents how

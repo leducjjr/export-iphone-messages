@@ -20,7 +20,7 @@ Layout under the output root (the `.bat` uses `.\exports`):
   in it is in the archive, only `Messages_YYYY-MM-DD_HHMMSS` names are touched, and age comes from
   the name, never file times.
 
-User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`. When outside
+License: MIT (`LICENSE`, SPDX headers in the script and installers). User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`. When outside
 projects or docs inform a solution, credit them in the README's **Acknowledgements** section.
 
 ## How the owner uses it
