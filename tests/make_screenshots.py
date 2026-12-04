@@ -43,14 +43,14 @@ def main():
 
     with sync_playwright() as p:
         b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 1000, "height": 640}, device_scale_factor=1.5)
+        pg = b.new_page(viewport={"width": 1280, "height": 640}, device_scale_factor=1.5)
 
         def shot(url, name, height=None, before=None):
             pg.goto(url)
             if before:
                 before()
             pg.wait_for_timeout(300)
-            clip = {"x": 0, "y": 0, "width": 1000, "height": height} if height else None
+            clip = {"x": 0, "y": 0, "width": 1280, "height": height} if height else None
             pg.screenshot(path=str(IMAGES / name), clip=clip, full_page=bool(height))
             print("wrote", IMAGES / name)
 

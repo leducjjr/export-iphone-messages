@@ -120,7 +120,11 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    `edits.html/.csv`: edited messages (`_edits` = `[[local time, text], ...]` from
    `decode_edit_history`, original first; the archive keeps `_edits` it already has). Transcripts
    show a `<details class='eh'>` with the earlier versions.
-   Reports are listed in `REPORTS` (nav on every report page and the index).
+   **Navigation**: every page has the left-side panel from `sidebar(prefix)` (prefix = path to the
+   Archive: `''`, `'../'` for conversations, `'../Archive/'` for run folders), built from `NAV`
+   (groups of pages; `@latest` = the newest run's what's new and folder, from `SITE['latest']`, set in
+   `run_export` before anything is rendered). A small script highlights the open page. **Add every new
+   page to `NAV`.** Pages use `<body class='side'>`; the panel is hidden in print.
 8c. **Integrity**: `write_integrity` writes `<run>/integrity.json` after the summary (SHA-256 of every
    run-folder file, the backup source files read, the run's archive attachments via
    `attachment_hashes` (cached in `Archive/attachment_hashes.csv`, hashed once), the script itself,

@@ -83,6 +83,10 @@ def main():
     sp = (archive / "search.html").read_text(encoding="utf-8")
     check("<option value='word' selected>Whole words</option>" in sp and "value='re'" in sp,
           "search offers whole words (default), anywhere in a word, and regular expressions")
+    for page in [archive / "index.html", archive / "search.html", archive / "search_help.html", archive / "contacts.html",
+                 archive / "evidence.html", archive / convs["Alex Rivera"]["file"], first / "whats_new.html", first / "index.html"]:
+        t = page.read_text(encoding="utf-8")
+        check("<nav class='side'>" in t and "Reports: " not in t, f"left-side panel replaces the old header on {page.name}")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")
     g3 = next(m for m in smsgs if m[5] == "gg3")

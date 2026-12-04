@@ -48,8 +48,10 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 
 ### All conversations
 
-The start page: a search box, what's new since the last run, links to the reports, and every
-conversation, with people listed first. Columns sort when clicked, and the filter box matches names
+The start page: a search box, what's new since the last run, and every conversation, with people
+listed first. A panel on the left of every page links to all the pages, grouped as **Messages**,
+**People & numbers**, **Activity & content**, and **Exports & evidence**. It moves to the top on narrow
+screens and is left out when you print. Columns sort when clicked, and the filter box matches names
 or numbers. Counts show new messages and messages no longer on the phone.
 
 ![All conversations](docs/images/archive-index.png)

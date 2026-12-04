@@ -442,6 +442,18 @@ def load_contacts(path):
 
 # --------------------------------------------------------------------------- page assets
 CSS = """body{font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:980px;margin:20px auto;padding:0 12px;background:#f5f5f7;color:#111}
+body.side{max-width:none;margin:0;padding:16px 24px 24px 252px}body.side>:not(nav):not(script){max-width:1060px}
+nav.side{position:fixed;top:0;left:0;bottom:0;width:228px;overflow-y:auto;background:#fff;border-right:1px solid #e3e3e8;
+  padding:14px 10px;box-sizing:border-box;font-size:14px}
+nav.side .brand{display:block;font-weight:600;font-size:15px;color:#111;text-decoration:none;padding:4px 8px 8px}
+nav.side .brand span{display:block;font-weight:400;font-size:12px;color:#777}
+nav.side h4{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:14px 8px 4px}
+nav.side a:not(.brand){display:block;padding:5px 8px;border-radius:6px;color:#0645ad;text-decoration:none}
+nav.side a:not(.brand):hover{background:#f0f0f5}nav.side a.cur{background:#e6efff;color:#111;font-weight:600}
+@media (max-width:860px){body.side{padding:0 12px 16px}nav.side{position:static;width:auto;border-right:0;
+  border-bottom:1px solid #ddd;margin:0 -12px 12px;display:flex;flex-wrap:wrap;gap:2px 6px;align-items:baseline}
+  nav.side h4{width:100%;margin:8px 8px 0}nav.side .brand{width:100%}}
+@media print{nav.side{display:none}body.side{padding:0}}
 h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-weight:normal}
 .day{text-align:center;color:#888;font-size:12px;margin:18px 0 6px}
 .m{display:flex;flex-direction:column;margin:4px 0}.m.sent{align-items:flex-end}.m.received{align-items:flex-start}
@@ -532,8 +544,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
 .pv{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.pv img{height:90px;max-width:160px;object-fit:cover;border-radius:6px;display:block}
 .pv .tl{display:inline-flex;align-items:center;justify-content:center;height:60px;min-width:80px;padding:0 8px;background:#e8e8ec;
   border-radius:6px;font-size:12px;color:#333;text-decoration:none}
-</style></head><body>
-<p><a href='index.html'>&larr; All conversations</a></p>
+</style></head><body class='side'>/*NAV*/
 <h1>Search messages</h1>
 <div class='searchbar'><input id='q' placeholder='Words to find (all must match). Use "quotes" for an exact phrase.' autofocus></div>
 <div class='opts'>
@@ -687,10 +698,8 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
     """Compare with the previous export. Writes whats_new.csv and returns the page HTML, an index banner
     and new-message counts per conversation."""
     E = html.escape
-    head = ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>What's new</title><style>/*CSS*/</style></head><body>"
-            f"<p><a href='{link_prefix}index.html'>&larr; All conversations</a> &nbsp;|&nbsp; "
-            f"<a href='{link_prefix}search.html'>Search</a></p>"
-            "<h1>What&rsquo;s new since the last export</h1>")
+    head = ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>What's new</title><style>/*CSS*/</style></head>"
+            f"<body class='side'>{sidebar(link_prefix)}<h1>What&rsquo;s new since the last export</h1>")
     result = {"new_by_conv": {}, "banner": "", "summary": {}}
     if not prev:
         result["html"] = head + ("<p>This is the first export in this folder, so there is nothing to compare with yet. "
@@ -1499,8 +1508,8 @@ def search_help_page():
     x_rows = "".join(f"<tr><td><code>{E(r)}</code></td><td>{E(d)}</td><td class='small'>{E(e)}</td>"
                      f"<td><a href='{tryit(r)}'>Try it</a></td></tr>" for r, d, e in SEARCH_HELP_EXAMPLES)
     return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search help</title><style>{CSS}
-code{{background:#eef;padding:1px 4px;border-radius:4px;font-size:13px}}h2{{margin-top:26px}}</style></head><body>
-<p><a href='index.html'>&larr; All conversations</a> &nbsp;|&nbsp; <a href='search.html'>Search</a></p>
+code{{background:#eef;padding:1px 4px;border-radius:4px;font-size:13px}}h2{{margin-top:26px}}</style></head>
+<body class='side'>{sidebar()}
 <h1>Search help &amp; pattern examples</h1>
 <p>The <a href='search.html'>Search</a> page has three ways to match what you type. Pick one in the box under the
 search field. Searches are never case-sensitive, and the earlier text of edited messages is searched too.
@@ -1552,12 +1561,12 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     old_pages = {p.name.lower(): p for p in conv_dir.glob("*.html")}
     written, problems = set(), []
 
+    nav_conv = sidebar("../")
     for c in conv_rows:
         msgs = convs[c["conversation"]]
         gone_n = c["not_on_phone"]
         parts = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{E(c['conversation'])}</title>"
-                 f"<style>{CSS}</style></head><body><p><a href='../index.html'>&larr; All conversations</a> &nbsp;|&nbsp; "
-                 f"<a href='../search.html'>Search</a></p>"
+                 f"<style>{CSS}</style></head><body class='side'>{nav_conv}"
                  f"<h1>{E(pretty_number(c['conversation']))}</h1><p class='meta'>{c['messages']:,} messages, "
                  f"{E(c['first_message'])} to {E(c['last_message'])}"
                  f"{f' &middot; {gone_n:,} no longer on the phone' if gone_n else ''}"
@@ -1675,7 +1684,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     write_file(site / "search_data.js",
                "window.CONVS=" + json.dumps(search_convs, ensure_ascii=False, separators=(",", ":")) +
                ";\nwindow.MSGS=" + json.dumps(search_msgs, ensure_ascii=False, separators=(",", ":")) + ";\n")
-    write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS))
+    write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS).replace("/*NAV*/", sidebar()))
     write_file(site / "search_help.html", search_help_page())
 
     # index
@@ -1706,14 +1715,13 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     n_gone = sum(r.get("on_phone") == "no" for r in recs)
     first = next((r["date_local"] for r in recs if r["date_local"]), "")
     last = recs[-1]["date_local"] if recs else ""
-    idx = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>All messages</title><style>{CSS}</style></head><body>"
+    idx = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>All messages</title><style>{CSS}</style></head><body class='side'>{sidebar()}"
            f"<h1>All messages &ndash; {E(b['device_name'])}</h1>"
            f"<p class='meta'>{len(recs):,} messages from {E(first[:10])} to {E(last[:10])}"
            f"{f' &middot; {n_gone:,} no longer on the phone (kept here)' if n_gone else ''}"
            f" &middot; latest backup {b['last_backup'].astimezone():%Y-%m-%d %H:%M} &middot; updated {E(stamp)}</p>"
            f"<form class='searchbar' action='search.html' method='get'><input name='q' placeholder='Search all messages&hellip;' "
            f"autofocus><button>Search</button></form>"
-           f"<p class='reports'>Reports: " + " &middot; ".join(f"<a href='{f}'>{t}</a>" for f, t in REPORTS) + "</p>"
            f"<div class='banner'>{banner}</div>"
            f"<div class='filterbar'><input id='flt' placeholder='Filter conversations by name or number&hellip;'>"
            f" <label><input type='checkbox' id='showauto'> Show automated</label></div>"
@@ -1728,6 +1736,43 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 
 
 # --------------------------------------------------------------------------- reports
+# Left-side panel on every page, grouped by what you're doing. "@latest" = the newest run's what's-new page.
+NAV = [
+    ("Messages", [("index.html", "All conversations"), ("search.html", "Search"),
+                  ("search_help.html", "Search help")]),
+    ("People &amp; numbers", [("contacts.html", "Contact summary"), ("numbers.html", "Number history"),
+                              ("quiet.html", "Haven&rsquo;t talked in a while"), ("spam.html", "Possible spam")]),
+    ("Activity &amp; content", [("activity.html", "Activity over time"), ("attachments.html", "Attachments"),
+                                ("links.html", "Links"), ("edits.html", "Edited messages")]),
+    ("Exports &amp; evidence", [("@latest", "What&rsquo;s new"), ("history.html", "Export history"),
+                                ("evidence.html", "Legal use guide")]),
+]
+SITE = {"latest": "", "device": ""}            # set by run_export: newest run folder name, phone name
+
+
+def sidebar(prefix=""):
+    """The left-side panel. prefix = path from the page to the Archive folder ('', '../' or '../Archive/')."""
+    out = [f"<nav class='side'><a class='brand' href='{prefix}index.html'>Messages archive"
+           + (f"<span>{html.escape(SITE['device'])}</span>" if SITE["device"] else "") + "</a>"]
+    for group, items in NAV:
+        out.append(f"<h4>{group}</h4>")
+        for href, label in items:
+            if href == "@latest":
+                if not SITE["latest"]:
+                    continue
+                out.append(f"<a href='{prefix}../{SITE['latest']}/whats_new.html' data-wn='1'>{label}</a>")
+                out.append(f"<a href='{prefix}../{SITE['latest']}/index.html' data-run='1'>Latest export folder</a>")
+            else:
+                out.append(f"<a href='{prefix}{href}'>{label}</a>")
+    # highlight the open page: same file name, and the same kind of folder (archive, conversation, run folder)
+    out.append("</nav><script>(function(){var p=location.pathname.replace(/\\\\/g,'/').split('/'),"
+               "f=p.pop()||'index.html',d=p.pop()||'',run=/^Messages_/.test(d);"
+               "document.querySelectorAll('nav.side a:not(.brand)').forEach(function(a){"
+               "var hf=a.getAttribute('href').split('/').pop(),own=!!(a.dataset.wn||a.dataset.run);"
+               "if(d==='conversations'?hf==='index.html'&&!own:hf===f&&own===run)a.classList.add('cur');});})();</script>")
+    return "".join(out)
+
+
 REPORTS = [("history.html", "Export history"), ("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
            ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time"),
            ("attachments.html", "Attachments"), ("links.html", "Links"), ("edits.html", "Edited messages"),
@@ -2095,10 +2140,8 @@ def _median(xs):
 
 
 def report_page(title, intro, body, extra_js=""):
-    nav = " &middot; ".join(f"<a href='{f}'>{t}</a>" for f, t in REPORTS)
-    return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>{CSS}</style></head><body>"
-            f"<p><a href='index.html'>&larr; All conversations</a> &nbsp;|&nbsp; <a href='search.html'>Search</a>"
-            f" &nbsp;|&nbsp; Reports: {nav}</p><h1>{title}</h1><p class='small'>{intro}</p>{body}"
+    return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>{CSS}</style></head>"
+            f"<body class='side'>{sidebar()}<h1>{title}</h1><p class='small'>{intro}</p>{body}"
             f"<script>{SORT_FILTER_JS}{extra_js}</script></body></html>")
 
 
@@ -2909,6 +2952,7 @@ def run_export(args):
     write_csv(out / "messages.csv", records, path_prefix="../Archive/")
 
     # ---- compare with the previous export (what's new)
+    SITE["latest"], SITE["device"] = out.name, b["device_name"]
     prev_dir = None if args.no_compare else find_previous_export(out)
     prev = load_previous_export(prev_dir) if prev_dir else None
     new_guids = set()
@@ -2947,7 +2991,8 @@ def run_export(args):
 
     # ---- small index for this export folder, and exports/index.html -> archive
     (out / "index.html").write_text(
-        f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export {stamp}</title><style>{CSS}</style></head><body>"
+        f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export {stamp}</title><style>{CSS}</style></head>"
+        f"<body class='side'>{sidebar('../Archive/')}"
         f"<h1>Export {html.escape(stamp)}</h1><p class='meta'>Backup made {b['last_backup'].astimezone():%Y-%m-%d %H:%M} "
         f"&middot; {len(records):,} messages on the phone</p><ul>"
         f"<li><a href='../Archive/index.html'><b>Open all messages (archive)</b></a></li>"
