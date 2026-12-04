@@ -535,6 +535,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   From <input type='date' id='from'> to <input type='date' id='to'>
 </div>
 <div id='status'>Loading messages&hellip;</div>
+<p><button id='csv' type='button' style='display:none'>Save all matches as CSV</button></p>
 <table class='sortable' id='res'><thead><tr><th data-k='1'>Date</th><th data-k='0'>Conversation</th><th data-k='3'>From</th><th data-k='4'>Message</th></tr></thead><tbody></tbody></table>
 <script src='search_data.js'></script>
 <script>
@@ -543,7 +544,14 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   if (!window.MSGS) { $('status').textContent = 'search_data.js could not be loaded (keep it in the same folder as this page).'; return; }
   var LOW = MSGS.map(function(m){ return m[4].toLowerCase(); });
   var dl = $('convlist'); CONVS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; dl.appendChild(o); });
-  var sortK = 1, sortAsc = false, timer = null;
+  var sortK = 1, sortAsc = false, timer = null, last = [];
+  $('csv').addEventListener('click', function(){       // every match, not just the first 500 shown
+    function q(v){ v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    var lines = ['date_local,conversation,from,direction,message,no_longer_on_phone'].concat(last.map(function(m){
+      return [m[1], CONVS[m[0]][0], m[3], m[2] ? 'sent' : 'received', m[4], m[6] ? 'yes' : ''].map(q).join(','); }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv'}));
+    a.download = 'search_results.csv'; document.body.appendChild(a); a.click(); a.remove(); });
   function esc(s){ return s.replace(/[&<>"']/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]; }); }
   function terms(s){ var out=[], re=/"([^"]+)"|(\S+)/g, m; while((m=re.exec(s.toLowerCase()))) out.push(m[1]||m[2]); return out; }
   function snippet(t, ts){
@@ -559,8 +567,9 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   function run(){
     var ts = terms($('q').value), cv = $('conv').value.trim().toLowerCase(), cat = $('cat').value,
         dir = $('dir').value, f = $('from').value, to = $('to').value;
-    if (!ts.length && !cv) { $('status').textContent = MSGS.length.toLocaleString() + ' messages loaded. Type a word to search.';
-      $('res').tBodies[0].innerHTML = ''; return; }
+    if (!ts.length && !cv && !f && !to) { $('status').textContent = MSGS.length.toLocaleString() +
+      ' messages loaded. Type a word, pick a conversation, or choose dates to list messages.';
+      $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
     var hits = [];
     for (var i = 0; i < MSGS.length; i++) {
       var m = MSGS[i], c = CONVS[m[0]];
@@ -584,8 +593,9 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
         "<td class='t'>" + mark(esc(snippet(m[4], ts)), ts) +
         (m[6] ? " <span class='gonetag'>no longer on phone</span>" : "") + "</td></tr>"; });
     $('res').tBodies[0].innerHTML = rows.join('');
+    last = hits; $('csv').style.display = hits.length ? '' : 'none';
     $('status').textContent = hits.length.toLocaleString() + ' match' + (hits.length === 1 ? '' : 'es') +
-      (hits.length > LIMIT ? ' – showing the first ' + LIMIT + ' (narrow the search to see more)' : '') +
+      (hits.length > LIMIT ? ' – showing the first ' + LIMIT + ' (narrow the search, or save them all as CSV)' : '') +
       '. Click a date to open the message in its conversation.';
   }
   function later(){ clearTimeout(timer); timer = setTimeout(run, 200); }

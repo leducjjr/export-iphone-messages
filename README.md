@@ -43,7 +43,9 @@ shows the phone number used, and a divider marks where a contact switched number
 ### Search across every message
 
 Offline search with filters for conversation, people or automated, sent or received, and dates.
-Click a date to jump to that message.
+Click a date to jump to that message. You don't need a search word: pick just a date range (and,
+for example, **Received**) to list every message from those days. **Save all matches as CSV**
+downloads every match, not only the first 500 shown.
 
 ![Search](docs/images/search.png)
 
