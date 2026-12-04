@@ -404,6 +404,8 @@ h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-wei
 .switch{display:flex;align-items:center;gap:12px;margin:28px 0 18px;color:#a15c00;font-size:13px}
 .switch::before,.switch::after{content:"";flex:1;border-top:4px double #e3a446}
 .switch span{background:#fff4e0;border:1px solid #e3a446;border-radius:12px;padding:4px 12px;white-space:nowrap}
+.gonetag{background:#eee;color:#a33;border:1px solid #d99;border-radius:8px;padding:0 6px;font-size:10px;font-style:normal}
+.m.gone .b{opacity:.75;outline:1px dashed #c66}
 .newtag{background:#ff9f0a;color:#fff;border-radius:8px;padding:0 6px;font-size:10px;font-weight:600;font-style:normal}
 .mem{width:auto;margin:6px 0 14px}.mem td,.mem th{font-size:12px;padding:3px 10px}td.num{color:#555;font-size:13px;white-space:nowrap}
 table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:6px 8px;border-bottom:1px solid #ddd;text-align:left;font-size:14px;vertical-align:top}
@@ -510,10 +512,11 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
           y = sortK === 0 ? CONVS[b[0]][0].toLowerCase() : String(b[sortK]).toLowerCase();
       return (x<y?-1:x>y?1:0) * (sortAsc?1:-1); });
     var rows = hits.slice(0, LIMIT).map(function(m){
-      var c = CONVS[m[0]], link = c[1] + '#m' + m[5];
+      var c = CONVS[m[0]], link = c[1] + '#' + m[5];
       return "<tr class='" + (m[2] ? 'sent' : '') + "'><td class='d'><a href='" + encodeURI(link) + "'>" + esc(m[1]) + "</a></td>" +
         "<td class='c'><a href='" + encodeURI(c[1]) + "'>" + esc(c[0]) + "</a></td><td class='c'>" + esc(m[3]) + "</td>" +
-        "<td class='t'>" + mark(esc(snippet(m[4], ts)), ts) + "</td></tr>"; });
+        "<td class='t'>" + mark(esc(snippet(m[4], ts)), ts) +
+        (m[6] ? " <span class='gonetag'>no longer on phone</span>" : "") + "</td></tr>"; });
     $('res').tBodies[0].innerHTML = rows.join('');
     $('status').textContent = hits.length.toLocaleString() + ' match' + (hits.length === 1 ? '' : 'es') +
       (hits.length > LIMIT ? ' – showing the first ' + LIMIT + ' (narrow the search to see more)' : '') +
@@ -541,12 +544,14 @@ def plural(n, one, many=None):
     return f"{n:,} {one if n == 1 else (many or one + 's')}"
 
 
-def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contacts, out, stamp, b, since_used=False):
+def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contacts, out, stamp, b, since_used=False,
+                    link_prefix=""):
     """Compare with the previous export. Writes whats_new.csv and returns the page HTML, an index banner
     and new-message counts per conversation."""
     E = html.escape
     head = ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>What's new</title><style>/*CSS*/</style></head><body>"
-            "<p><a href='index.html'>&larr; All conversations</a> &nbsp;|&nbsp; <a href='search.html'>Search</a></p>"
+            f"<p><a href='{link_prefix}index.html'>&larr; All conversations</a> &nbsp;|&nbsp; "
+            f"<a href='{link_prefix}search.html'>Search</a></p>"
             "<h1>What&rsquo;s new since the last export</h1>")
     result = {"new_by_conv": {}, "banner": "", "summary": {}}
     if not prev:
@@ -581,7 +586,7 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
         for r in msgs:
             n = r["contact_number"]
             if n and n not in seen:
-                changes.append((name, sorted(seen), n, r["date_local"], r["message_id"]))
+                changes.append((name, sorted(seen), n, r["date_local"], anchor_of(r)))
                 seen.add(n)
 
     # new phone numbers / emails
@@ -653,7 +658,7 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
         order = sorted(by_conv, key=lambda k: (conv_by_name[k]["category"] != "people", -len(by_conv[k])))
         for name in order:
             msgs, c = by_conv[name], conv_by_name[name]
-            link = f"{c['file']}#m{msgs[0]['message_id']}"
+            link = f"{link_prefix}{c['file']}#{anchor_of(msgs[0])}"
             h.append(f"<tr><td><a href='{E(link)}'>{E(pretty_number(name))}</a>"
                      f"{' <span class=newtag>NEW CONVERSATION</span>' if name in brand_new else ''}</td>"
                      f"<td>{'Automated' if c['category'] == 'automated' else 'People'}</td>"
@@ -666,7 +671,7 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
                  "<th>Now using</th><th>First seen</th></tr></thead><tbody>")
         for name, old, new, date, mid in changes:
             c = conv_by_name[name]
-            h.append(f"<tr><td><a href='{E(c['file'])}#m{mid}'>{E(pretty_number(name))}</a></td>"
+            h.append(f"<tr><td><a href='{E(link_prefix + c['file'])}#{mid}'>{E(pretty_number(name))}</a></td>"
                      f"<td>{E(', '.join(pretty_number(o) for o in old))}</td><td><b>{E(pretty_number(new))}</b></td>"
                      f"<td>{E(date[:16])}</td></tr>")
         h.append("</tbody></table>")
@@ -679,7 +684,7 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
     if removed:
         h.append("<h2>No longer on the phone</h2><p class='small'>These were in the last export but not in this one "
                  "&ndash; deleted on the phone, or removed by a Messages setting such as &ldquo;Keep Messages: 1 Year&rdquo;. "
-                 "They are still in the earlier export folder.</p><table class='sortable'><thead><tr><th>Conversation</th>"
+                 "They are kept in the archive, marked &ldquo;no longer on phone&rdquo;.</p><table class='sortable'><thead><tr><th>Conversation</th>"
                  "<th class='n'>Messages</th><th>From</th><th>To</th><th>Example</th></tr></thead><tbody>")
         for conv, items in sorted(removed.items(), key=lambda kv: -len(kv[1])):
             items.sort()
@@ -691,6 +696,331 @@ def build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contact
     h.append("<script>/*JS*/</script></body></html>")
     result["html"] = "".join(h)
     return result
+
+
+# --------------------------------------------------------------------------- cumulative archive
+class Archive:
+    """
+    exports/Archive/archive.db: every message ever exported, keyed by the message guid.
+    A message is never deleted from the archive. When it disappears from the phone it is
+    marked on_phone=0 with the export stamp of the run that first noticed (removed_on).
+    """
+
+    def __init__(self, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "archive.db"
+        self.is_new = not path.exists()
+        self.db = sqlite3.connect(str(path))
+        self.db.execute("CREATE TABLE IF NOT EXISTS messages(guid TEXT PRIMARY KEY, data TEXT NOT NULL, "
+                        "first_seen TEXT, last_seen TEXT, on_phone INTEGER, removed_on TEXT)")
+        self.db.commit()
+
+    def merge(self, recs, stamp, mark_removed=True):
+        existing = {g: (d, on) for g, d, on in self.db.execute("SELECT guid, data, on_phone FROM messages")}
+        seen, added, updated = set(), 0, 0
+        for r in recs:
+            g = r.get("guid")
+            if not g:
+                continue
+            seen.add(g)
+            if g in existing:
+                old = json.loads(existing[g][0])
+                # keep attachment files the archive already has (e.g. now offloaded to iCloud on the phone)
+                have = {a["name"]: a["path"] for a in old.get("_atts", []) if a.get("path")}
+                for a in r.get("_atts", []):
+                    if not a.get("path") and a.get("name") in have:
+                        a["path"] = have[a["name"]]
+                if not r.get("_chat_members") and old.get("_chat_members"):
+                    r["_chat_members"] = old["_chat_members"]
+                self.db.execute("UPDATE messages SET data=?, last_seen=?, on_phone=1, removed_on=NULL WHERE guid=?",
+                                (json.dumps(r, ensure_ascii=False), stamp, g))
+                updated += 1
+            else:
+                self.db.execute("INSERT INTO messages VALUES(?,?,?,?,1,NULL)",
+                                (g, json.dumps(r, ensure_ascii=False), stamp, stamp))
+                added += 1
+        removed = 0
+        if mark_removed:
+            for g, (_, on) in existing.items():
+                if on and g not in seen:
+                    self.db.execute("UPDATE messages SET on_phone=0, removed_on=? WHERE guid=?", (stamp, g))
+                    removed += 1
+        self.db.commit()
+        return {"added": added, "updated": updated, "newly_removed": removed}
+
+    def count_removed(self):
+        return self.db.execute("SELECT COUNT(*) FROM messages WHERE on_phone=0").fetchone()[0]
+
+    def all_records(self):
+        out = []
+        for data, first, last, on, removed in self.db.execute(
+                "SELECT data, first_seen, last_seen, on_phone, removed_on FROM messages"):
+            r = json.loads(data)
+            r.update(on_phone="yes" if on else "no", first_seen_export=first or "", last_seen_export=last or "",
+                     removed_from_phone_by=removed or "")
+            out.append(r)
+        out.sort(key=lambda r: (r.get("date_local") or "", r.get("message_id") or 0))
+        return out
+
+
+def seed_archive(archive, root, current, archive_dir):
+    """First run with an archive: load earlier Messages_* folders (oldest first) from their messages.csv."""
+    folders = sorted(d for d in root.glob("Messages_*") if d.is_dir() and d != current and (d / "messages.csv").exists())
+    for d in folders:
+        try:
+            since = json.loads((d / "export_summary.json").read_text(encoding="utf-8")).get("since_filter")
+        except Exception:
+            since = ""
+        recs = []
+        with open(d / "messages.csv", newline="", encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f):
+                if not row.get("guid") or (row.get("date_local") or "0") < "2001":
+                    continue                     # no id, or a placeholder date from an early script version
+                atts = []
+                for part in filter(None, (x.strip() for x in (row.get("attachments") or "").split(" | "))):
+                    if part.startswith("[not in backup]"):
+                        atts.append({"name": part[len("[not in backup]"):].strip(), "mime": "", "path": ""})
+                        continue
+                    rel = part[len("../Archive/"):] if part.startswith("../Archive/") else part
+                    src, dest = (d / part), (archive_dir / rel)
+                    if src.exists() and not dest.exists():
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dest)
+                    name = re.sub(r"^\d{4}-\d{2}-\d{2}_\d{6}_", "", rel.rsplit("/", 1)[-1])
+                    atts.append({"name": name, "mime": "", "path": rel if dest.exists() else ""})
+                if not (row.get("text") or atts or row.get("event")):
+                    continue                     # empty stub rows from early script versions
+                r = dict(row)
+                r["message_id"] = int(row["message_id"]) if (row.get("message_id") or "").isdigit() else 0
+                r["_atts"], r["_reply_guid"], r["_chat_members"] = atts, None, []
+                for k in ("contact_number", "category", "event", "reactions", "reply_to", "sender_handle"):
+                    r.setdefault(k, "")
+                recs.append(r)
+        archive.merge(recs, d.name.replace("Messages_", ""), mark_removed=not since)
+    return len(folders)
+
+
+def build_conversations(records, overrides):
+    """Group records into conversations (merged by name). Sets record['category']. Returns (rows, convs)."""
+    convs = defaultdict(list)
+    for rec in records:
+        convs[rec["conversation"]].append(rec)
+    conv_rows, used_files = [], set()
+    for name, msgs in convs.items():
+        fname, n = safe_name(name), 2
+        while fname.lower() in used_files:          # two long names can shorten to the same file name
+            fname, n = f"{safe_name(name, 76)} ({n})", n + 1
+        used_files.add(fname.lower())
+        cids = sorted({str(m["chat_id"]) for m in msgs if m.get("chat_id")})
+        member_nums = defaultdict(set)              # name -> numbers, from chat members and actual senders
+        for m in msgs:
+            for label, canon in m.get("_chat_members") or []:
+                if label:
+                    member_nums[label].add(canon)
+            if m["direction"] == "received" and m.get("sender_handle"):
+                member_nums[m["sender"]].add(m["sender_handle"])
+        people = sorted({label for m in msgs for label, _ in (m.get("_chat_members") or []) if label})
+        members = []                                # [(name, "number, number")]; nums blank when name is the number
+        for label in sorted(member_nums):
+            nums = ", ".join(pretty_number(x) for x in sorted(member_nums[label]) if x and x != label)
+            members.append((label, nums))
+        has_contact = any(nums for _, nums in members)
+        category, reason = classify(name, {h for hs in member_nums.values() for h in hs},
+                                    len(members) > 1, sum(m["direction"] == "sent" for m in msgs),
+                                    has_contact, overrides)
+        for m in msgs:
+            m["category"] = category
+        conv_rows.append({
+            "conversation": name,
+            "category": category,
+            "category_reason": reason,
+            "participants": "; ".join(people),
+            "participant_numbers": "; ".join(f"{n} ({nums})" if nums else pretty_number(n) for n, nums in members),
+            "_members": members,
+            "group_chat": "yes" if len(members) > 1 else "",
+            "messages": len(msgs),
+            "sent": sum(m["direction"] == "sent" for m in msgs),
+            "received": sum(m["direction"] == "received" for m in msgs),
+            "attachments": sum(len(m.get("_atts") or []) for m in msgs),
+            "not_on_phone": sum(m.get("on_phone") == "no" for m in msgs),
+            "first_message": msgs[0]["date_local"],
+            "last_message": msgs[-1]["date_local"],
+            "chat_ids": ";".join(cids),
+            "file": f"conversations/{fname}.html",
+        })
+    conv_rows.sort(key=lambda c: c["last_message"], reverse=True)
+    return conv_rows, convs
+
+
+def write_csv(path, rows, path_prefix=""):
+    """Write dict rows; columns starting with '_' are internal. path_prefix is put before attachment paths."""
+    cols = []
+    for r in rows[:1] + rows[-1:]:
+        cols += [k for k in r if not k.startswith("_") and k not in cols]
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=cols or ["empty"], extrasaction="ignore")
+        w.writeheader()
+        for r in rows:
+            if path_prefix and r.get("_atts") is not None:
+                r = dict(r, attachments=" | ".join((path_prefix + a["path"]) if a["path"] else f"[not in backup] {a['name']}"
+                                                   for a in r["_atts"]))
+            w.writerow(r)
+
+
+def anchor_of(m):
+    return f"g{m['guid']}" if m.get("guid") else f"m{m.get('message_id')}"
+
+
+def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
+    """Write index.html, search.html, search_data.js and conversations/*.html into `site`."""
+    E = html.escape
+    conv_dir = site / "conversations"
+    if conv_dir.exists():
+        shutil.rmtree(conv_dir)                     # regenerated every run
+    conv_dir.mkdir(parents=True)
+
+    for c in conv_rows:
+        msgs = convs[c["conversation"]]
+        gone_n = c["not_on_phone"]
+        parts = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{E(c['conversation'])}</title>"
+                 f"<style>{CSS}</style></head><body><p><a href='../index.html'>&larr; All conversations</a> &nbsp;|&nbsp; "
+                 f"<a href='../search.html'>Search</a></p>"
+                 f"<h1>{E(pretty_number(c['conversation']))}</h1><p class='meta'>{c['messages']:,} messages, "
+                 f"{E(c['first_message'])} to {E(c['last_message'])}"
+                 f"{f' &middot; {gone_n:,} no longer on the phone' if gone_n else ''}"
+                 f"{' &middot; automated (' + E(c['category_reason']) + ')' if c['category'] == 'automated' else ''}</p>"]
+        if c["_members"]:
+            rows = "".join(f"<tr><td>{E(n) if nums else '(not in contacts)'}</td>"
+                           f"<td>{E(nums or pretty_number(n))}</td></tr>" for n, nums in c["_members"])
+            parts.append(f"<table class='mem'><tr><th>{'Members' if len(c['_members']) > 1 else 'Contact'}</th>"
+                         f"<th>Number / email</th></tr>{rows}</table>")
+        multi_num = len(c["_members"]) == 1 and "," in c["_members"][0][1]
+        last_peer = last_day = None
+        for m in msgs:
+            anchor = anchor_of(m)
+            new_tag = " &middot; <span class='newtag'>NEW</span>" if m.get("guid") in new_guids else ""
+            gone = m.get("on_phone") == "no"
+            gone_tag = (f" &middot; <span class='gonetag'>no longer on phone (last seen "
+                        f"{E((m.get('last_seen_export') or '')[:10])})</span>") if gone else ""
+            day = (m["date_local"] or "")[:10]
+            if day != last_day:
+                parts.append(f"<div class='day'>{E(day)}</div>")
+                last_day = day
+            if m.get("event"):
+                parts.append(f"<div class='ev' id='{anchor}'>{E(m['event'])} &middot; "
+                             f"{E(m['date_local'][11:16])}{new_tag}{gone_tag}</div>")
+                continue
+            body = E(m["text"] or "")
+            for a in m.get("_atts") or []:
+                if a.get("path"):
+                    href = "../" + a["path"]
+                    ext = os.path.splitext(a["path"])[1].lower()
+                    if ext in INLINE_IMAGE_EXT:
+                        body += f"<a href='{E(href)}'><img src='{E(href)}' loading='lazy'></a>"
+                    elif ext in INLINE_VIDEO_EXT:
+                        body += f"<video controls preload='none' src='{E(href)}'></video>"
+                    elif ext in INLINE_AUDIO_EXT:
+                        body += f"<audio controls preload='none' src='{E(href)}'></audio>"
+                    else:
+                        body += f"<div>\U0001F4CE <a href='{E(href)}'>{E(a['name'])}</a></div>"
+                else:
+                    body += f"<div>\U0001F4CE {E(a['name'])} (not in backup)</div>"
+            flags = [x for x in ("edited" if m.get("edited") else "", "unsent" if m.get("unsent") else "",
+                                 "recently deleted" if m.get("recently_deleted") else "", m.get("effect")) if x]
+            peer = m.get("contact_number") or ""
+            peer_txt = pretty_number(peer)
+            if multi_num and peer and peer != last_peer:
+                if last_peer is not None:
+                    parts.append(f"<div class='switch'><span>Number changed: {E(pretty_number(last_peer))} "
+                                 f"&rarr; <b>{E(peer_txt)}</b></span></div>")
+                last_peer = peer
+            if m["direction"] == "sent":
+                who = f"to {E(peer_txt)} &middot; " if multi_num and peer_txt else ""
+            elif multi_num and peer_txt:
+                who = f"{E(m['sender'])} &middot; {E(peer_txt)} &middot; "
+            else:
+                sh = m.get("sender_handle") or ""
+                num = pretty_number(sh) if sh != m["sender"] else ""
+                if num and len(c["_members"]) > 1:
+                    who = f"{E(m['sender'])} ({E(num)}) &middot; "
+                else:
+                    who = f"<span title='{E(num)}'>{E(pretty_number(m['sender']))}</span> &middot; "
+            reply = f"<div class='rp'>↩ {E(m['reply_to'])}</div>" if m.get("reply_to") else ""
+            rx = f"<div class='rx'>{E(m['reactions'])}</div>" if m.get("reactions") else ""
+            parts.append(f"<div class='m {m['direction']} {E(m.get('service') or '')}{' gone' if gone else ''}' "
+                         f"id='{anchor}'>{reply}<div class='b'>{body}</div>{rx}"
+                         f"<div class='meta'>{who}{E(m['date_local'][11:16])} &middot; {E(m.get('service') or '')}"
+                         f"{' &middot; ' + E(', '.join(flags)) if flags else ''}{new_tag}{gone_tag}</div></div>")
+        parts.append("</body></html>")
+        (site / c["file"]).write_text("".join(parts), encoding="utf-8")
+
+    # search data + page
+    conv_index = {c["conversation"]: i for i, c in enumerate(conv_rows)}
+    search_convs = [[pretty_number(c["conversation"]), c["file"], c["category"]] for c in conv_rows]
+    search_msgs = []
+    for r in recs:
+        text = r["text"] or ""
+        att_names = " ".join(a["name"] for a in r.get("_atts") or [])
+        if att_names:
+            text = (text + " \U0001F4CE " + att_names).strip()
+        if not text:
+            continue
+        search_msgs.append([conv_index[r["conversation"]], (r["date_local"] or "")[:16], 1 if r["direction"] == "sent" else 0,
+                            "Me" if r["direction"] == "sent" else pretty_number(r["sender"]), text, anchor_of(r),
+                            1 if r.get("on_phone") == "no" else 0])
+    with open(site / "search_data.js", "w", encoding="utf-8") as f:
+        f.write("window.CONVS=")
+        json.dump(search_convs, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";\nwindow.MSGS=")
+        json.dump(search_msgs, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";\n")
+    (site / "search.html").write_text(SEARCH_HTML.replace("/*CSS*/", CSS), encoding="utf-8")
+
+    # index
+    new_by_conv = defaultdict(int)
+    for r in recs:
+        if r.get("guid") in new_guids:
+            new_by_conv[r["conversation"]] += 1
+
+    def conv_table(rows, title, table_id):
+        t = [f"<h2>{title} <span class='count'>({len(rows):,})</span></h2>"
+             f"<table class='sortable' id='{table_id}'><thead><tr><th>Conversation</th><th>Number</th>"
+             f"<th class='n'>Messages</th><th class='n'>New</th><th class='n'>Not on phone</th>"
+             f"<th>First</th><th>Last</th></tr></thead><tbody>"]
+        for c in rows:
+            mem = c["_members"]
+            numcell = mem[0][1] if len(mem) == 1 else (f"{len(mem)} members" if mem else "")
+            n_new = new_by_conv.get(c["conversation"], 0)
+            t.append(f"<tr><td><a href='{E(c['file'])}'>{E(pretty_number(c['conversation']))}</a></td>"
+                     f"<td class='num'>{E(numcell)}</td><td class='n'>{c['messages']:,}</td>"
+                     f"<td class='n'>{('<span class=newtag>' + str(n_new) + '</span>') if n_new else ''}</td>"
+                     f"<td class='n'>{c['not_on_phone'] or ''}</td>"
+                     f"<td class='dt'>{c['first_message'][:10]}</td><td class='dt'>{c['last_message'][:10]}</td></tr>")
+        t.append("</tbody></table>")
+        return "".join(t)
+
+    people_rows = [c for c in conv_rows if c["category"] == "people"]
+    auto_rows = [c for c in conv_rows if c["category"] == "automated"]
+    n_gone = sum(r.get("on_phone") == "no" for r in recs)
+    first = next((r["date_local"] for r in recs if r["date_local"]), "")
+    last = recs[-1]["date_local"] if recs else ""
+    idx = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>All messages</title><style>{CSS}</style></head><body>"
+           f"<h1>All messages &ndash; {E(b['device_name'])}</h1>"
+           f"<p class='meta'>{len(recs):,} messages from {E(first[:10])} to {E(last[:10])}"
+           f"{f' &middot; {n_gone:,} no longer on the phone (kept here)' if n_gone else ''}"
+           f" &middot; latest backup {b['last_backup'].astimezone():%Y-%m-%d %H:%M} &middot; updated {E(stamp)}</p>"
+           f"<form class='searchbar' action='search.html' method='get'><input name='q' placeholder='Search all messages&hellip;' "
+           f"autofocus><button>Search</button></form>"
+           f"<div class='banner'>{banner}</div>"
+           f"<div class='filterbar'><input id='flt' placeholder='Filter conversations by name or number&hellip;'>"
+           f" <label><input type='checkbox' id='showauto'> Show automated</label></div>"
+           + conv_table(people_rows, "People", "tp")
+           + f"<div id='autosec' style='display:none'>{conv_table(auto_rows, 'Automated &amp; businesses', 'ta')}"
+           f"<p class='meta'>Automated = short codes, sender IDs, toll-free and carrier numbers, and unknown email senders "
+           f"you never replied to. To move a conversation, add it to conversation_categories.csv next to the script.</p></div>"
+           f"<p class='meta'>{len(auto_rows):,} automated conversation(s) hidden &ndash; tick &ldquo;Show automated&rdquo; "
+           f"to see them.</p><script>{SORT_FILTER_JS}</script></body></html>"]
+    (site / "index.html").write_text("".join(idx), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- export
@@ -747,7 +1077,8 @@ def run_export(args):
         out = Path(args.output_root).expanduser() / f"Messages_{stamp}_{n}"
         n += 1
     (out / "raw").mkdir(parents=True)
-    (out / "conversations").mkdir()
+    archive_dir = out.parent / "Archive"
+    archive_dir.mkdir(exist_ok=True)
     log(f"Writing to: {out}")
 
     bk = Backup(b["path"])
@@ -914,11 +1245,12 @@ def run_export(args):
                         stem, ext = os.path.splitext(base)
                         name, n = f"{stem}_{n}{ext}", n + 1
                     used_att_names[folder].add(name.lower())
-                    dest = out / "attachments" / folder / name
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(src, dest)
+                    dest = archive_dir / "attachments" / folder / name
+                    if not dest.exists():           # stored once in the archive, kept across runs
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dest)
+                        copied_atts += 1
                     rec["path"] = f"attachments/{folder}/{name}"
-                    copied_atts += 1
                 else:
                     missing_atts += 1
             att_out.append(rec)
@@ -934,6 +1266,7 @@ def run_export(args):
                 peer = canonical_handle((chats.get(cid) or {}).get("chat_identifier"))
             elif not ph and r["handle_id"]:
                 peer = handle_label(r["handle_id"])[1]
+        chat_members = [list(handle_label(h)) for h in participants.get(cid, [])] if cid else []
         records.append({
             "message_id": r["ROWID"],
             "date_local": fmt_local(t),
@@ -964,6 +1297,7 @@ def run_export(args):
             "app_or_link_type": (r["balloon_bundle_id"] or "").split(":")[-1],
             "audio_message": "yes" if r["is_audio_message"] else "",
             "guid": r["guid"],
+            "_chat_members": chat_members,
         })
 
     for rec in records:
@@ -971,7 +1305,7 @@ def run_export(args):
             excerpt = by_guid_text.get(rec["_reply_guid"], "")
             rec["reply_to"] = (excerpt[:80] + "\u2026") if len(excerpt) > 80 else (excerpt or "(earlier message)")
 
-    # ---- handles.csv
+    # ---- handles.csv (this export)
     with open(out / "handles.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["handle", "service", "contact_name"])
@@ -981,73 +1315,29 @@ def run_export(args):
         for canon in sorted(merged):
             w.writerow([canon, ", ".join(sorted(x for x in merged[canon] if x)), contacts.get(norm_handle(canon), "")])
 
-    # ---- conversations (SMS / iMessage / RCS threads with the same name are merged, like the Messages app)
     overrides = load_overrides(args.categories)
     if overrides:
         log(f"  Category overrides loaded: {len(overrides)}")
-    convs = defaultdict(list)
-    for rec in records:
-        convs[rec["conversation"]].append(rec)
-    conv_rows = []
-    used_files = set()
-    for name, msgs in convs.items():
-        fname, n = safe_name(name), 2
-        while fname.lower() in used_files:          # two long names can shorten to the same file name
-            fname, n = f"{safe_name(name, 76)} ({n})", n + 1
-        used_files.add(fname.lower())
-        cids = sorted({m["chat_id"] for m in msgs if m["chat_id"]})
-        people = sorted({handle_label(h)[0] for c in cids for h in participants.get(c, [])})
-        # name -> set of numbers/emails, from the chat members plus anyone who actually sent a message
-        member_nums = defaultdict(set)
-        for c in cids:
-            for h in participants.get(c, []):
-                label, canon = handle_label(h)
-                if label:
-                    member_nums[label].add(canon)
-        for m in msgs:
-            if m["direction"] == "received" and m["sender_handle"]:
-                member_nums[m["sender"]].add(m["sender_handle"])
-        members = []                       # [(name, "number, number")]; name == number when no contact
-        for label in sorted(member_nums):
-            nums = ", ".join(pretty_number(x) for x in sorted(member_nums[label]) if x and x != label)
-            members.append((label, nums))
-        has_contact = any(nums for _, nums in members)     # a name that is not just the number
-        category, reason = classify(name, {h for hs in member_nums.values() for h in hs},
-                                    len(members) > 1, sum(m["direction"] == "sent" for m in msgs),
-                                    has_contact, overrides)
-        for m in msgs:
-            m["category"] = category
-        conv_rows.append({
-            "conversation": name,
-            "category": category,
-            "category_reason": reason,
-            "participants": "; ".join(people),
-            "participant_numbers": "; ".join(f"{n} ({nums})" if nums else pretty_number(n) for n, nums in members),
-            "_members": members,
-            "group_chat": "yes" if len(people) > 1 else "",
-            "messages": len(msgs),
-            "sent": sum(m["direction"] == "sent" for m in msgs),
-            "received": sum(m["direction"] == "received" for m in msgs),
-            "attachments": sum(len(m["_atts"]) for m in msgs),
-            "first_message": msgs[0]["date_local"],
-            "last_message": msgs[-1]["date_local"],
-            "chat_ids": ";".join(map(str, cids)),
-            "file": f"conversations/{fname}.html",
-        })
-    conv_rows.sort(key=lambda c: c["last_message"], reverse=True)
-    with open(out / "conversations.csv", "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=[k for k in conv_rows[0] if not k.startswith("_")] if conv_rows else ["conversation"],
-                           extrasaction="ignore")
-        w.writeheader()
-        w.writerows(conv_rows)
 
-    # ---- messages.csv
-    csv_cols = [k for k in records[0].keys() if not k.startswith("_")] if records else []
-    with open(out / "messages.csv", "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=csv_cols, extrasaction="ignore")
-        w.writeheader()
-        w.writerows(records)
+    # ---- cumulative archive: seed from earlier export folders the first time, then merge this run
+    archive = Archive(archive_dir)
+    if archive.is_new:
+        seeded = seed_archive(archive, out.parent, out, archive_dir)
+        if seeded:
+            log(f"  Archive created from {seeded} earlier export folder(s)")
+    merge_stats = archive.merge(records, out.name.replace("Messages_", ""), mark_removed=not args.since)
+    all_records = archive.all_records()
+    log(f"  Archive: {len(all_records):,} messages ({merge_stats['added']:,} added this run, "
+        f"{archive.count_removed():,} no longer on the phone)")
+    for r in records:                       # paths may have been filled in from the archive
+        r["attachments"] = " | ".join(a["path"] or f"[not in backup] {a['name']}" for a in r["_atts"])
 
+    # ---- conversations for this export (CSV) and for the archive (site)
+    conv_rows, convs = build_conversations(records, overrides)
+    arch_rows, arch_convs = build_conversations(all_records, overrides)
+
+    write_csv(out / "conversations.csv", conv_rows)
+    write_csv(out / "messages.csv", records, path_prefix="../Archive/")
 
     # ---- compare with the previous export (what's new)
     prev_dir = None if args.no_compare else find_previous_export(out)
@@ -1055,142 +1345,31 @@ def run_export(args):
     new_guids = set()
     if prev:
         new_guids = {r["guid"] for r in records if r["guid"] and r["guid"] not in prev["guids"]}
-    conv_by_name = {c["conversation"]: c for c in conv_rows}
+    wn = build_whats_new(prev, records, arch_rows, convs, new_guids, handles, contacts, out, stamp, b,
+                         since_used=bool(args.since), link_prefix="../Archive/")
+    (out / "whats_new.html").write_text(wn["html"].replace("/*CSS*/", CSS).replace("/*JS*/", SORT_FILTER_JS),
+                                        encoding="utf-8")
 
-    css = CSS
-    sortjs = SORT_FILTER_JS
+    # ---- the archive site (index, transcripts, search) and the archive CSVs
+    banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
+    render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp)
+    write_csv(archive_dir / "conversations.csv", arch_rows)
+    write_csv(archive_dir / "messages.csv", all_records)
 
-    # ---- HTML transcripts
-    for c in conv_rows:
-        msgs = convs[c["conversation"]]
-        parts = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{html.escape(c['conversation'])}</title>"
-                 f"<style>{css}</style></head><body><p><a href='../index.html'>&larr; All conversations</a> &nbsp;|&nbsp; "
-                 f"<a href='../search.html'>Search</a></p>"
-                 f"<h1>{html.escape(pretty_number(c['conversation']))}</h1><p class='meta'>{c['messages']} messages, "
-                 f"{html.escape(c['first_message'])} to {html.escape(c['last_message'])}"
-                 f"{' &middot; automated (' + html.escape(c['category_reason']) + ')' if c['category'] == 'automated' else ''}</p>"]
-        if c["_members"]:
-            rows = "".join(f"<tr><td>{html.escape(n) if nums else '(not in contacts)'}</td>"
-                           f"<td>{html.escape(nums or pretty_number(n))}</td></tr>" for n, nums in c["_members"])
-            parts.append(f"<table class='mem'><tr><th>{'Members' if len(c['_members']) > 1 else 'Contact'}</th>"
-                         f"<th>Number / email</th></tr>{rows}</table>")
-        one_to_one = len(c["_members"]) == 1
-        multi_num = one_to_one and "," in c["_members"][0][1]
-        last_peer = None
-        last_day = None
-        for m in msgs:
-            anchor = f"m{m['message_id']}"
-            is_new = m["guid"] in new_guids
-            new_tag = " &middot; <span class='newtag'>NEW</span>" if is_new else ""
-            day = m["date_local"][:10]
-            if day != last_day:
-                parts.append(f"<div class='day'>{html.escape(day)}</div>")
-                last_day = day
-            if m["event"]:
-                parts.append(f"<div class='ev' id='{anchor}'>{html.escape(m['event'])} &middot; "
-                             f"{html.escape(m['date_local'][11:16])}{new_tag}</div>")
-                continue
-            body = html.escape(m["text"])
-            for a in m["_atts"]:
-                if a["path"]:
-                    href = "../" + a["path"]
-                    ext = os.path.splitext(a["path"])[1].lower()
-                    if ext in INLINE_IMAGE_EXT:
-                        body += f"<a href='{html.escape(href)}'><img src='{html.escape(href)}' loading='lazy'></a>"
-                    elif ext in INLINE_VIDEO_EXT:
-                        body += f"<video controls preload='none' src='{html.escape(href)}'></video>"
-                    elif ext in INLINE_AUDIO_EXT:
-                        body += f"<audio controls preload='none' src='{html.escape(href)}'></audio>"
-                    else:
-                        body += f"<div>\U0001F4CE <a href='{html.escape(href)}'>{html.escape(a['name'])}</a></div>"
-                else:
-                    body += f"<div>\U0001F4CE {html.escape(a['name'])} (not in backup)</div>"
-            flags = [x for x in ("edited" if m["edited"] else "", "unsent" if m["unsent"] else "",
-                                 "recently deleted" if m["recently_deleted"] else "", m["effect"]) if x]
-            peer_txt = pretty_number(m["contact_number"])
-            if multi_num and m["contact_number"] and m["contact_number"] != last_peer:
-                if last_peer is not None:
-                    parts.append(f"<div class='switch'><span>Number changed: {html.escape(pretty_number(last_peer))} "
-                                 f"&rarr; <b>{html.escape(peer_txt)}</b></span></div>")
-                last_peer = m["contact_number"]
-            if m["direction"] == "sent":
-                who = f"to {html.escape(peer_txt)} &middot; " if multi_num and peer_txt else ""
-            elif multi_num and peer_txt:
-                who = f"{html.escape(m['sender'])} &middot; {html.escape(peer_txt)} &middot; "
-            else:
-                num = pretty_number(m["sender_handle"]) if m["sender_handle"] != m["sender"] else ""
-                if num and len(c["_members"]) > 1:      # group chat: show which number sent it
-                    who = f"{html.escape(m['sender'])} ({html.escape(num)}) &middot; "
-                else:
-                    who = f"<span title='{html.escape(num)}'>{html.escape(pretty_number(m['sender']))}</span> &middot; "
-            reply = f"<div class='rp'>↩ {html.escape(m['reply_to'])}</div>" if m["reply_to"] else ""
-            rx = f"<div class='rx'>{html.escape(m['reactions'])}</div>" if m["reactions"] else ""
-            parts.append(f"<div class='m {m['direction']} {html.escape(m['service'])}' id='{anchor}'>{reply}"
-                         f"<div class='b'>{body}</div>{rx}"
-                         f"<div class='meta'>{who}{html.escape(m['date_local'][11:16])} &middot; {html.escape(m['service'])}"
-                         f"{' &middot; ' + html.escape(', '.join(flags)) if flags else ''}{new_tag}</div></div>")
-        parts.append("</body></html>")
-        (out / c["file"]).write_text("".join(parts), encoding="utf-8")
-
-    # ---- search page + its data file
-    conv_index = {c["conversation"]: i for i, c in enumerate(conv_rows)}
-    search_convs = [[pretty_number(c["conversation"]), c["file"], c["category"]] for c in conv_rows]
-    search_msgs = []
-    for r in records:
-        text = r["text"]
-        att_names = " ".join(a["name"] for a in r["_atts"])
-        if att_names:
-            text = (text + " \U0001F4CE " + att_names).strip()
-        if not text:
-            continue
-        search_msgs.append([conv_index[r["conversation"]], r["date_local"][:16], 1 if r["direction"] == "sent" else 0,
-                            "Me" if r["direction"] == "sent" else pretty_number(r["sender"]), text, r["message_id"]])
-    with open(out / "search_data.js", "w", encoding="utf-8") as f:
-        f.write("window.CONVS=")
-        json.dump(search_convs, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\nwindow.MSGS=")
-        json.dump(search_msgs, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\n")
-    (out / "search.html").write_text(SEARCH_HTML.replace("/*CSS*/", css), encoding="utf-8")
-
-    # ---- what's new
-    wn = build_whats_new(prev, records, conv_rows, convs, new_guids, handles, contacts, out, stamp, b,
-                         since_used=bool(args.since))
-    (out / "whats_new.html").write_text(wn["html"].replace("/*CSS*/", css).replace("/*JS*/", sortjs), encoding="utf-8")
-
-    # ---- index
-    def conv_table(rows, title, table_id):
-        t = [f"<h2>{title} <span class='count'>({len(rows)})</span></h2>"
-             f"<table class='sortable' id='{table_id}'><thead><tr><th>Conversation</th><th>Number</th>"
-             f"<th class='n'>Messages</th><th class='n'>New</th><th>First</th><th>Last</th></tr></thead><tbody>"]
-        for c in rows:
-            mem = c["_members"]
-            numcell = mem[0][1] if len(mem) == 1 else (f"{len(mem)} members" if mem else "")
-            n_new = wn["new_by_conv"].get(c["conversation"], 0)
-            t.append(f"<tr><td><a href='{html.escape(c['file'])}'>{html.escape(pretty_number(c['conversation']))}</a></td>"
-                     f"<td class='num'>{html.escape(numcell)}</td><td class='n'>{c['messages']}</td>"
-                     f"<td class='n'>{('<span class=newtag>' + str(n_new) + '</span>') if n_new else ''}</td>"
-                     f"<td class='dt'>{c['first_message'][:10]}</td><td class='dt'>{c['last_message'][:10]}</td></tr>")
-        t.append("</tbody></table>")
-        return "".join(t)
-
-    people_rows = [c for c in conv_rows if c["category"] == "people"]
-    auto_rows = [c for c in conv_rows if c["category"] == "automated"]
-    idx = [f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Messages export {stamp}</title><style>{css}</style></head><body>"
-           f"<h1>Messages export &ndash; {html.escape(b['device_name'])}</h1>"
-           f"<p class='meta'>Backup made {b['last_backup'].astimezone():%Y-%m-%d %H:%M}; exported {stamp}</p>"
-           f"<form class='searchbar' action='search.html' method='get'><input name='q' placeholder='Search all messages&hellip;' "
-           f"autofocus><button>Search</button></form>"
-           f"<div class='banner'>{wn['banner']}</div>"
-           f"<div class='filterbar'><input id='flt' placeholder='Filter conversations by name or number&hellip;'>"
-           f" <label><input type='checkbox' id='showauto'> Show automated</label></div>"
-           + conv_table(people_rows, "People", "tp")
-           + f"<div id='autosec' style='display:none'>{conv_table(auto_rows, 'Automated &amp; businesses', 'ta')}"
-           f"<p class='meta'>Automated = short codes, sender IDs, toll-free and carrier numbers, and unknown email senders "
-           f"you never replied to. To move a conversation, add it to conversation_categories.csv next to the script.</p></div>"
-           f"<p class='meta'>{len(auto_rows)} automated conversation(s) hidden &ndash; tick &ldquo;Show automated&rdquo; to see them.</p>"
-           f"<script>{sortjs}</script></body></html>"]
-    (out / "index.html").write_text("".join(idx), encoding="utf-8")
+    # ---- small index for this export folder, and exports/index.html -> archive
+    (out / "index.html").write_text(
+        f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Export {stamp}</title><style>{CSS}</style></head><body>"
+        f"<h1>Export {html.escape(stamp)}</h1><p class='meta'>Backup made {b['last_backup'].astimezone():%Y-%m-%d %H:%M} "
+        f"&middot; {len(records):,} messages on the phone</p><ul>"
+        f"<li><a href='../Archive/index.html'><b>Open all messages (archive)</b></a></li>"
+        f"<li><a href='whats_new.html'>What&rsquo;s new since the previous export</a></li>"
+        f"<li><a href='messages.csv'>messages.csv</a>, <a href='conversations.csv'>conversations.csv</a>, "
+        f"<a href='handles.csv'>handles.csv</a>, <a href='whats_new.csv'>whats_new.csv</a></li>"
+        f"<li><a href='export_summary.txt'>export_summary.txt</a></li></ul></body></html>", encoding="utf-8")
+    (out.parent / "index.html").write_text(
+        "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Messages</title>"
+        "<meta http-equiv='refresh' content='0; url=Archive/index.html'></head>"
+        "<body><a href='Archive/index.html'>Open all messages</a></body></html>", encoding="utf-8")
 
     # ---- summary
     if missing_atts:
@@ -1214,6 +1393,9 @@ def run_export(args):
         "messages_exported": len(records),
         "empty_placeholders_skipped": empty_stubs,
         "conversations": len(conv_rows),
+        "archive_messages": len(all_records),
+        "archive_added_this_run": merge_stats["added"],
+        "archive_no_longer_on_phone": archive.count_removed(),
         "people_conversations": sum(c["category"] == "people" for c in conv_rows),
         "automated_conversations": sum(c["category"] == "automated" for c in conv_rows),
         "whats_new": wn["summary"],
@@ -1232,7 +1414,7 @@ def run_export(args):
     log(f"Done: {len(records)} messages in {len(conv_rows)} conversations, {copied_atts} attachments copied.")
     for w in warnings:
         log(f"  ! {w}")
-    log(f"Open: {out / 'index.html'}")
+    log(f"Open: {archive_dir / 'index.html'}")
 
 
 def main():

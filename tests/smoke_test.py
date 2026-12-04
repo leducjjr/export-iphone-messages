@@ -55,8 +55,9 @@ def main():
     print("== run 1 (before)")
     backup = make_mock_backup.build(backups, "before")
     first = run(backup, exports)
+    archive = exports / "Archive"
     msgs = read_csv(first / "messages.csv")
-    convs = {c["conversation"]: c for c in read_csv(first / "conversations.csv")}
+    convs = {c["conversation"]: c for c in read_csv(archive / "conversations.csv")}
     by_guid = {m["guid"]: m for m in msgs}
 
     check(by_guid["g2"]["text"] == "Text kept only in attributedBody", "text decoded from attributedBody")
@@ -68,7 +69,10 @@ def main():
     check(by_guid["g11"]["date_local"].startswith("2024-06-02"), "placeholder date recovered from join date")
     check("g22" not in by_guid, "empty stub row skipped")
     check(by_guid["g14"]["text"] == "[Google Maps message]", "app message labelled")
-    check(by_guid["g3"]["attachments"].startswith("attachments/"), "attachment copied")
+    check(by_guid["g3"]["attachments"].startswith("../Archive/attachments/"), "attachment path points into the archive")
+    check((first / by_guid["g3"]["attachments"]).exists(), "attachment file stored in the archive")
+    check(not (first / "attachments").exists() and not (first / "conversations").exists(),
+          "daily export folder is lightweight (no attachments/transcripts)")
     check("not in backup" in by_guid["g10"]["attachments"], "missing attachment reported")
     check(by_guid["g12"]["conversation"] == by_guid["g13"]["conversation"] == "Jordan Park",
           "two spellings of one number merged into one conversation")
@@ -84,12 +88,15 @@ def main():
     check(cat.get("900080001234") == "automated", "carrier number -> automated")
     check(cat.get("prize@spam.example") == "automated", "unknown email never replied -> automated")
     check(cat.get("Alex Rivera") == "people" and cat.get("Family") == "people", "people stay people")
-    page = (first / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
+    page = (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
     check("Number changed" in page, "number-change divider shown")
-    check("id='m1'" in page, "message anchors present for search links")
-    for name in ("index.html", "search.html", "search_data.js", "whats_new.html", "export_summary.json"):
-        check((first / name).exists(), f"{name} written")
-    check("First export" in (first / "index.html").read_text(encoding="utf-8"), "first run says nothing to compare")
+    check("id='gg1'" in page, "message anchors (by guid) present for search links")
+    for name in ("index.html", "search.html", "search_data.js", "archive.db", "messages.csv"):
+        check((archive / name).exists(), f"Archive/{name} written")
+    for name in ("index.html", "whats_new.html", "messages.csv", "export_summary.json", "raw/sms.db"):
+        check((first / name).exists(), f"daily {name} written")
+    check((exports / "index.html").exists(), "exports/index.html opens the archive")
+    check("First export" in (archive / "index.html").read_text(encoding="utf-8"), "first run says nothing to compare")
 
     print("== run 2 (after)")
     time.sleep(1.1)   # export folders are stamped to the second
@@ -106,8 +113,59 @@ def main():
     changes = read_csv(second / "whats_new.csv")
     check(any(r["change"] == "number change" and r["contact_number"] == "+12815550103" for r in changes),
           "number change listed in whats_new.csv")
-    check("NEW" in (second / read_csv(second / "conversations.csv")[0]["file"]).read_text(encoding="utf-8"),
-          "new messages tagged in transcript")
+    alex = next(c for c in read_csv(archive / "conversations.csv") if c["conversation"] == "Alex Rivera")
+    alex_page = (archive / alex["file"]).read_text(encoding="utf-8")
+    check("class='newtag'>NEW" in alex_page, "new messages tagged in transcript")
+
+    arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
+    check(len(arch) == 25, f"archive keeps all 25 messages ever seen (got {len(arch)})")
+    check(arch["g23"]["on_phone"] == "no" and arch["g23"]["removed_from_phone_by"],
+          "message deleted on the phone is kept and marked")
+    check(arch["g30"]["first_seen_export"] == second.name.replace("Messages_", ""), "first_seen_export recorded")
+    fam = next(c for c in read_csv(archive / "conversations.csv") if c["conversation"] == "Family")
+    check("no longer on phone" in (archive / fam["file"]).read_text(encoding="utf-8"), "removed label in transcript")
+    check(len(read_csv(second / "messages.csv")) == 24, "daily messages.csv holds only what is on the phone now")
+    check(fam["not_on_phone"] == "1", "conversation counts messages no longer on the phone")
+    check("gg23" in (archive / "search_data.js").read_text(encoding="utf-8"), "removed message still searchable")
+
+    print("== run 3 (archive deleted -> rebuilt from earlier export folders)")
+    shutil.rmtree(archive / "conversations")
+    (archive / "archive.db").unlink()
+    time.sleep(1.1)
+    third = run(backup, exports)
+    arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
+    check(len(arch) == 25, f"rebuilt archive has all 25 messages (got {len(arch)})")
+    check(arch["g23"]["on_phone"] == "no", "rebuilt archive still marks the deleted message")
+    check(arch["g1"]["first_seen_export"] == first.name.replace("Messages_", ""), "rebuilt archive keeps first-seen dates")
+    check(arch["g3"]["attachments"].startswith("attachments/"), "rebuilt archive keeps attachment paths")
+    check(json.loads((third / "export_summary.json").read_text(encoding="utf-8"))["whats_new"]["new_messages"] == 0,
+          "third run with unchanged phone reports no new messages")
+
+    print("== run 4 (fresh folder holding one export made by an early script version)")
+    legacy_root = WORK / "legacy_exports"
+    legacy = legacy_root / "Messages_2026-01-01_120000"
+    legacy.mkdir(parents=True)
+    old_rows = read_csv(first / "messages.csv")
+    for row in old_rows:                      # early versions: photos inside the export folder, fewer columns
+        if row["attachments"].startswith("../Archive/"):
+            rel = row["attachments"][len("../Archive/"):]
+            (legacy / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(archive / rel, legacy / rel)
+            row["attachments"] = rel
+        row.pop("contact_number", None)
+        row.pop("category", None)
+    old_rows.append(dict(old_rows[0], guid="stub-1", date_local="1708-09-21 19:12:43", text="", attachments="",
+                         event=""))
+    with open(legacy / "messages.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(old_rows[0]))
+        w.writeheader()
+        w.writerows(old_rows)
+    run(backup, legacy_root)
+    larch = {m["guid"]: m for m in read_csv(legacy_root / "Archive" / "messages.csv")}
+    check("stub-1" not in larch, "placeholder rows from early versions are not imported")
+    check(larch["g23"]["on_phone"] == "no", "message only in the legacy export is kept and marked")
+    check((legacy_root / "Archive" / larch["g3"]["attachments"]).exists(), "legacy attachment copied into the archive")
+    check(larch["g1"]["first_seen_export"] == "2026-01-01_120000", "legacy export sets first-seen date")
 
     print()
     if failures:

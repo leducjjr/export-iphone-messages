@@ -4,8 +4,17 @@
 
 A personal tool that exports iPhone Messages from a **local, unencrypted iPhone backup** on
 Windows into browsable HTML, offline search, and CSV. It is run **repeatedly** (manually or from
-Task Scheduler). Each run writes a new `Messages_YYYY-MM-DD_HHMMSS` folder and compares itself
-with the previous one.
+Task Scheduler, possibly daily).
+
+Layout under the output root (the `.bat` uses `.\exports`):
+
+- `Archive/`: the **main view**. A cumulative SQLite store (`archive.db`) of every message ever
+  exported, keyed by message `guid`, plus the site generated from it (index, search, transcripts),
+  the attachments (stored once) and archive-wide CSVs. Messages are never removed. Ones that
+  vanish from the phone get `on_phone=0` and a "no longer on phone" label.
+- `Messages_YYYY-MM-DD_HHMMSS/`: **lightweight** per-run folders: CSVs of what was on the phone,
+  `whats_new.*` against the previous run, the `raw/` DB snapshot, and the summary.
+- `index.html`: redirects to `Archive/index.html`.
 
 User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 
@@ -29,7 +38,12 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   `tests/make_mock_backup.py`.
 - **Standard library only**, Python 3.9+. No pip installs required to run.
 - **Never modify the backup.** Databases are copied into `raw/` and read from the copy.
-- **Each run makes a new folder.** Never overwrite or edit earlier exports. They are the history.
+- **Each run makes a new `Messages_*` folder.** Never edit earlier ones.
+- **The archive never loses messages.** Only `merge` writes to `archive.db`. It upserts by guid and
+  only ever flips `on_phone`. If `archive.db` is missing, `seed_archive` rebuilds it from the
+  `Messages_*` folders' `messages.csv` (oldest first), including folders made by early versions
+  (photos inside the folder, missing columns, 1708 placeholder rows).
+- `Archive/conversations/` is deleted and regenerated every run. Never store anything else there.
 - Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
   feature added, and extend the mock backup if needed.
@@ -54,9 +68,18 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    `Backup.locate` (looks up a file in Manifest.db by domain and relativePath), `attachment_index`.
 5. **Page assets**: `CSS`, `SORT_FILTER_JS` (sortable tables, filter box, show-automated toggle),
    `SEARCH_HTML` (the search page; loads `search_data.js`, because `fetch` doesn't work on `file://`).
-6. **build_whats_new**: diff against the previous export by `guid`. Writes `whats_new.csv` and
-   returns page HTML, the index banner and per-conversation new counts.
-7. **run_export**: the pipeline.
+6. **Archive** (class): `merge(records, stamp, mark_removed)`, `all_records()`, `count_removed()`.
+   On merge it keeps attachment paths and `_chat_members` the archive already has.
+   **seed_archive**: rebuild from earlier `Messages_*` folders.
+7. **build_conversations(records, overrides)**: group by name, members from each record's
+   `_chat_members` (so archived messages never depend on the current DB's chat ROWIDs), classify,
+   unique file names. Used twice: for this run's records (daily CSV) and for all archive records (site).
+8. **write_csv**, **render_site(site, …)** (transcripts, `search_data.js`, `search.html`, `index.html`).
+   Anchors are `id='g<guid>'` (ROWIDs can repeat across phones and restores).
+9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
+   `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
+   use `link_prefix='../Archive/'`.
+10. **run_export**: the pipeline.
    - Load handles, chats, participants, chat joins (`chat_message_join` plus the recoverable join).
    - Load all messages. Effective time = `date`, then the join `message_date`, then delivered, then read.
    - Tapbacks (`associated_message_type` 2000–3007) are folded into a `reactions` string on their
@@ -67,8 +90,9 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
      contact names, else the canonical number. Same-named SMS, iMessage and RCS threads merge, as
      on the phone.
    - Per conversation: members (name → numbers), category, a unique file name.
-   - Write the CSVs, transcripts (anchors `id='m<ROWID>'`, NEW tags, number-change dividers),
-     `search_data.js`, `search.html`, `whats_new.*`, `index.html` and the summary.
+   - Attachments are copied straight into `Archive/attachments/`, skipping files that already exist.
+   - Merge the records into the archive (seed it first if new), build conversations for the daily
+     CSVs and for the archive, write what's new, render the archive site, write the indexes and summary.
 
 ## Decisions and why
 
@@ -84,6 +108,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   how the script names conversations. A conversation is "new" if all its messages are new.
 - **Automated vs. people** is decided from the handles, never from contact names. Businesses
   saved with ordinary phone numbers stay in People unless overridden.
+- **Archive instead of full per-run copies** (owner's choice): daily runs would otherwise duplicate
+  gigabytes of photos in OneDrive. Removed messages are **kept and labelled** (owner's choice), not
+  dropped.
+- A `--since` run is partial, so it **never** marks messages as removed.
 - **Search data** is a JS file with compact arrays (`window.CONVS`, `window.MSGS`). Results are
   capped at 500 rows for speed. Words are ANDed. `"quotes"` search for an exact phrase.
 
@@ -93,13 +121,15 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 python tests/smoke_test.py
 ```
 
-This builds a fake backup in `tests/_work` (git-ignored), runs a "before" and an "after" export,
-and checks: attributedBody decoding, contact names, tapbacks, replies, edits, effects, recovered
+This builds a fake backup in `tests/_work` (git-ignored) and runs four exports: before, after
+(phone changed), with the archive deleted (rebuilt from the daily folders), and a fresh root
+holding an early-version export folder (seeding and migration). It checks the archive (count,
+removed marking, first-seen dates, attachment paths), the lightweight daily folders, and: attributedBody decoding, contact names, tapbacks, replies, edits, effects, recovered
 placeholder dates, skipped stubs, app-message labels, attachments (copied and missing), number
 merging, per-message numbers, number-change dividers, unique file names, every classification
 rule and the override file, and every what's-new count.
 
-To look at the pages, open `tests/_work/exports/Messages_*/index.html`.
+To look at the pages, open `tests/_work/exports/index.html`.
 
 ## Roadmap (agreed with the owner, not built yet)
 

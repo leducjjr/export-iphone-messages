@@ -2,28 +2,52 @@
 
 A repeatable, free export of iPhone **Messages** (iMessage, SMS, RCS) on a Windows PC.
 
-It reads the local iPhone backup that Apple's **Apple Devices** app makes, and writes everything
-into a new time-stamped folder each run. You get readable transcripts in your browser, an
-offline search page, CSV files for Excel, and a "what's new since last time" report.
+It reads the local iPhone backup that Apple's **Apple Devices** app makes. Every message it has
+ever exported goes into one cumulative **archive**, with readable transcripts, offline search
+across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder
+with a "what's new since last time" report.
 
 No third-party software, no cloud service, Python standard library only.
 
 ---
 
-## What you get each run
+## What you get
 
-`exports/Messages_YYYY-MM-DD_HHMMSS/`
+Open **`exports/index.html`**. It takes you to the archive.
+
+```
+exports/
+  index.html                  -> opens Archive/index.html
+  Archive/                    all messages ever exported (updated every run)
+  Messages_YYYY-MM-DD_HHMMSS/ one small folder per run
+```
+
+### `exports/Archive/`: the main view
+
+Messages are added to the archive and never removed. If a message disappears from the phone
+(deleted, or removed by a setting such as "Keep Messages: 1 Year"), it stays in the archive
+with a **"no longer on phone"** label and the date it was last seen.
 
 | File / folder | What it is |
 |---|---|
-| `index.html` | Start here. Search box, what's-new banner, and every conversation (sortable, filterable). People are listed first; automated senders (verification codes, alerts) are in their own section. |
-| `search.html` | Offline search across every message. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message in its conversation. |
-| `whats_new.html` / `whats_new.csv` | Changes since the previous export: new messages, new conversations, contacts who started using a different number, numbers seen for the first time, and messages that are no longer on the phone. |
+| `index.html` | Start here. Search box, what's-new banner, and every conversation (sortable, filterable). People are listed first; automated senders (verification codes, alerts) are in their own section. Columns show new messages and messages no longer on the phone. |
+| `search.html` | Offline search across every message in the archive. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message. |
 | `conversations/*.html` | One transcript per conversation, laid out like the Messages app, with photos, video and voice messages inline, plus reactions, replies, edits and effects. Each message shows which phone number was used, and a divider marks where a contact switched numbers. |
-| `messages.csv` | One row per message: date, conversation, category, sender, number, direction, service, text, attachments, reactions, reply, edited, unsent, read and delivered times, and more. |
+| `attachments/<conversation>/` | Photos, videos and files, stored **once** and renamed `YYYY-MM-DD_HHMMSS_<original name>`. A file is kept even if the phone later offloads it to iCloud. |
+| `messages.csv` | Every message in the archive, plus `on_phone`, `first_seen_export`, `last_seen_export` and `removed_from_phone_by`. |
 | `conversations.csv` | One row per conversation: category, participants and numbers, counts, first and last message. |
-| `handles.csv` | Every phone number or email seen, with the matching contact name. |
-| `attachments/<conversation>/` | Copies of photos, videos and files, renamed `YYYY-MM-DD_HHMMSS_<original name>`. |
+| `archive.db` | The archive itself (SQLite). The HTML and CSV are regenerated from it on every run. |
+
+### `exports/Messages_YYYY-MM-DD_HHMMSS/`: one per run
+
+These are lightweight: no photos or transcripts, which live in the archive.
+
+| File | What it is |
+|---|---|
+| `index.html` | Links to the archive, the what's-new report and the CSVs. |
+| `whats_new.html` / `whats_new.csv` | Changes since the previous run: new messages, new conversations, contacts who started using a different number, numbers seen for the first time, and messages that are no longer on the phone. |
+| `messages.csv` | Every message on the phone at the time of this backup, one row each. Attachment paths point into `../Archive/`. |
+| `conversations.csv`, `handles.csv` | Conversations, and every phone number or email with its contact name, at the time of this backup. |
 | `raw/` | Snapshot of the original `sms.db` and `AddressBook.sqlitedb` from that backup. |
 | `export_summary.txt` / `.json` | Which backup was used, counts and warnings. |
 
@@ -48,9 +72,12 @@ No third-party software, no cloud service, Python standard library only.
 Double-click **`export_iphone_messages.bat`**. It finds the newest backup by itself and writes to
 `.\exports\` next to the script. When it finishes it prints the path to `index.html`.
 
-Each run makes a new folder. Earlier exports are never changed, so they form your history.
-Apple Devices keeps only **one** backup per device and overwrites it each time, so the exports are
-the only copies of older states.
+Each run updates the archive and adds a new small folder. Apple Devices keeps only **one**
+backup per device and overwrites it each time, so the archive is the only place that keeps
+messages that have since been deleted from the phone.
+
+If the `Archive` folder is ever deleted, the next run rebuilds it from the `Messages_*` folders
+that are still there.
 
 ### Options
 
@@ -60,7 +87,7 @@ Add these after the script name in the `.bat`, or run `py export_iphone_messages
 |---|---|
 | `--output-root PATH` | Where the `Messages_*` folders go (the `.bat` uses `.\exports`). |
 | `--backup PATH` | Use a specific backup folder instead of the newest one, for example `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>`. |
-| `--since YYYY-MM-DD` | Only export messages on or after this date. |
+| `--since YYYY-MM-DD` | Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run. |
 | `--no-attachments` | Don't copy photos, videos or files, which makes it much faster and smaller. |
 | `--no-compare` | Skip the what's-new comparison with the previous export. |
 | `--categories PATH` | Category overrides file. Default: `conversation_categories.csv` next to the script. |
@@ -104,13 +131,17 @@ Your `conversation_categories.csv` is ignored by git because it contains real na
   attachment, usually left over from moving between phones. They're skipped and counted in the summary.
 - **Phone number spellings:** `8325550123`, `18325550123` and `+18325550123` are treated as the
   same number, so their threads merge into one conversation, as on the phone.
+- **Disk space:** photos are stored once in the archive. Each daily folder still holds a copy of
+  the messages database (`raw/`), so you can delete old daily folders whenever you like. The
+  archive keeps their messages.
 - **Privacy:** exports contain your private messages. Keep them out of this repository
   (`exports/` is git-ignored) and be careful where they sync.
 
 ## Development
 
 - `export_iphone_messages.py` is a single file using only the standard library.
-- `tests/smoke_test.py` builds a fake backup (`tests/make_mock_backup.py`), runs two exports and
-  checks the results. Run `python tests/smoke_test.py` before committing changes.
+- `tests/smoke_test.py` builds a fake backup (`tests/make_mock_backup.py`), runs several exports
+  (before and after changes on the phone, rebuilding a deleted archive, seeding from an
+  early-version export folder) and checks the results. Run `python tests/smoke_test.py` before committing changes.
 - See [`CLAUDE.md`](CLAUDE.md) for architecture, design decisions and the roadmap, and
   [`docs/sms-db-notes.md`](docs/sms-db-notes.md) for the quirks of Apple's Messages database.
