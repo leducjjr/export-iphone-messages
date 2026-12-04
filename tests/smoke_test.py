@@ -98,6 +98,9 @@ def main():
           "search accepts conversation, dates, weekday and hour from the link")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")
+    g10 = next(m for m in smsgs if m[5] == "gg10")                # its photo is only in iCloud
+    check(g10[7] and g10[7][0][2] == "c" and g10[7][0][3] == "IMG_0002.HEIC",
+          "search shows an iCloud tile for an attachment that isn't in the backup")
     g3 = next(m for m in smsgs if m[5] == "gg3")
     check(g3[7] and g3[7][0][1].startswith("attachments/") and (archive / g3[7][0][1]).exists(),
           "search data carries a working image preview for saved photos")

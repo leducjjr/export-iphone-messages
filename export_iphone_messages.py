@@ -545,7 +545,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
 .opts input,.opts select{font-size:13px;padding:4px 6px;border:1px solid #ccc;border-radius:6px}
 .pv{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.pv img{height:90px;max-width:160px;object-fit:cover;border-radius:6px;display:block}
 .pv .tl{display:inline-flex;align-items:center;justify-content:center;height:60px;min-width:80px;padding:0 8px;background:#e8e8ec;
-  border-radius:6px;font-size:12px;color:#333;text-decoration:none}
+  border-radius:6px;font-size:12px;color:#333;text-decoration:none}.pv .tl.ic{color:#777;background:#f0f0f3;border:1px dashed #c9c9d1}
 </style></head><body class='side'>/*NAV*/
 <h1>Search messages</h1>
 <div class='searchbar'><input id='q' placeholder='Words to find (all must match). Use "quotes" for an exact phrase.' autofocus></div>
@@ -600,6 +600,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   function previews(m){
     if (!m[7] || !$('pv').checked) return '';
     return "<div class='pv'>" + m[7].map(function(a){
+      if (a[2] === 'c') return "<span class='tl ic' title='" + esc(a[3] || '') +
+        " is not in the backup (stored only in iCloud)'>iCloud</span>";
       var h = esc(encodeURI(a[0]));
       if (a[1]) return "<a href='" + h + "'><img loading='lazy' src='" + esc(encodeURI(a[1])) + "'></a>";
       return "<a class='tl' href='" + h + "'>" + (a[2] === 'v' ? '&#9654; Video' : esc(a[0].split('.').pop().toUpperCase())) + "</a>";
@@ -1692,9 +1694,10 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
             text = (text + " \U0001F4CE " + att_names).strip()
         if not text:
             continue
-        previews = []                                  # [href, image to show or "", kind: i=image v=video f=file]
+        previews = []                    # [href, image or "", kind: i=image v=video f=file c=only in iCloud, name]
         for a in r.get("_atts") or []:
             if not a.get("path"):
+                previews.append(["", "", "c", a.get("name") or ""])
                 continue
             ext = os.path.splitext(a["path"])[1].lower()
             if a.get("thumb"):
