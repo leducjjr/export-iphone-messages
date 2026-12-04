@@ -59,6 +59,7 @@ def main():
         shot((arch / "search.html").as_uri() + "?q=book&cat=", "search.png", 420)
         shot((latest / "whats_new.html").as_uri(), "whats-new.png", 760)
         shot((arch / "conversations" / "Family.html").as_uri(), "no-longer-on-phone.png", 700)
+        shot((arch / "conversations" / "Family.html").as_uri(), "group-members.png", 196)
         shot((arch / "numbers.html").as_uri(), "number-history.png", 420)
         shot((arch / "contacts.html").as_uri(), "contact-summary.png", 360)
         shot((arch / "quiet.html").as_uri(), "quiet.png", 330,

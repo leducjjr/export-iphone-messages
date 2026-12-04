@@ -19,7 +19,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 
 **Browse and search**
 - [All conversations](#all-conversations): one start page, people first, sortable and filterable
-- [Conversation transcripts](#conversation-transcripts) with photos, reactions, replies, effects and number changes
+- [Conversation transcripts](#conversation-transcripts) with photos, reactions, replies, effects and number changes; group members with their numbers; the date pinned at the top as you scroll
 - [Search across every message](#search-across-every-message): whole words, wildcards or regular expressions (with a help page), dates, conversation; photo previews; save results as CSV
 - [People vs. automated](#people-vs-automated): verification codes, alerts and businesses kept apart
 
@@ -108,10 +108,18 @@ people. Tick **Show automated** to see them. A conversation can be moved either 
 
 ### Conversation transcripts
 
-Laid out like the Messages app: photos inline, reactions, replies, edits and effects. Each message
-shows the phone number used, and a divider marks where a contact switched numbers. Each day starts
-with its date and weekday, and that date stays pinned at the top of the window while you scroll
-through the day, so you always know when the messages on screen were sent.
+Laid out like the Messages app: photos inline, reactions, replies, edits and effects.
+
+Each conversation opens with a **members table**: everyone in a group chat (or the contact, in a
+one-to-one chat) with their phone numbers or email addresses, written in a readable form such as
+`+1 (281) 555-0101`. Someone who isn't in your contacts shows as *(not in contacts)* next to their
+number. In group chats every message also shows who sent it and from which number.
+
+![Group members](docs/images/group-members.png)
+
+A divider marks where a contact switched numbers. Each day starts with its date and weekday, and
+that date stays pinned at the top of the window while you scroll through the day, so you always
+know when the messages on screen were sent.
 
 Long conversations get a **date panel** on the right: every year and month with its message count.
 Click a month to jump to it, use **Go to a day**, or the **Oldest** and **Newest** buttons. As you
