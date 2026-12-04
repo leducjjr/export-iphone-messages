@@ -216,8 +216,8 @@ def handle_kind(h):
         return "shortcode"
     if h.startswith("+1") and len(d) == 11 and d[1:4] in TOLL_FREE:
         return "tollfree"
-    if re.fullmatch(r"[89]000\d{8}", d):
-        return "carrier"
+    if re.fullmatch(r"[89]000\d{8}", d) or (not h.startswith("+") and len(d) > 11):
+        return "carrier"                    # carrier/system senders, e.g. 12+ digits with no country code
     return "phone"
 
 
@@ -427,7 +427,13 @@ table.sortable th.asc::after{content:" \\25B2";font-size:10px}table.sortable th.
 .filterbar label{font-size:13px;color:#444;white-space:nowrap}
 .banner{background:#fff;border-left:4px solid #ff9f0a;padding:8px 12px;margin:10px 0;font-size:14px}
 .banner:empty{display:none}mark{background:#ffe27a;color:inherit;padding:0 1px}
-.small{font-size:12px;color:#666}.reports{font-size:14px;margin:6px 0}"""
+.small{font-size:12px;color:#666}
+.chart{background:#fff;padding:10px;border-radius:8px}.chart svg{width:100%;height:auto;display:block}
+.chart .ax{font-size:11px;fill:#666}.legend{font-size:13px;color:#444;margin:4px 0}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px;vertical-align:middle}
+.tip{position:fixed;display:none;background:#fff;border:1px solid #ddd;border-radius:6px;padding:6px 9px;font-size:12px;
+box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:none;z-index:9}#actwho{font-size:14px;padding:6px 8px;border:1px solid #ccc;
+border-radius:6px;width:260px}#actscope{font-size:14px;padding:5px}.reports{font-size:14px;margin:6px 0}"""
 
 SORT_FILTER_JS = r"""
 (function(){
@@ -1118,7 +1124,90 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 
 # --------------------------------------------------------------------------- reports
 REPORTS = [("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
-           ("quiet.html", "Haven&rsquo;t talked in a while")]
+           ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time")]
+
+ACTIVITY_JS = r"""
+(function(){
+var A=window.ACT, $=function(i){return document.getElementById(i);};
+var SENT='#257de0', RECV='#f47230', RAMP=['#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac','#0e3d7e'];
+var DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var dl=$('actlist'); A.convs.forEach(function(c){var o=document.createElement('option');o.value=c[0];dl.appendChild(o);});
+var tip=$('tip');
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';
+  var x=e.clientX+14,y=e.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-14;
+  tip.style.left=x+'px';tip.style.top=y+'px';}
+function hideTip(){tip.style.display='none';}
+function fmt(n){return n.toLocaleString();}
+function hourName(h){return (h%12||12)+(h<12?' AM':' PM');}
+function selected(){
+  var who=$('actwho').value.trim().toLowerCase(), scope=$('actscope').value, keep={};
+  A.convs.forEach(function(c,i){
+    if(who){ if(c[0].toLowerCase()===who) keep[i]=1; return; }
+    if(scope==='all'||c[1]===scope) keep[i]=1; });
+  return keep;
+}
+function render(){
+  var keep=selected(), nm=A.months.length, sent=new Array(nm).fill(0), recv=new Array(nm).fill(0),
+      heat=new Array(168).fill(0), years={};
+  A.m.forEach(function(r){ if(!keep[r[0]])return; sent[r[1]]+=r[2]; recv[r[1]]+=r[3];
+    var y=A.months[r[1]].slice(0,4), Y=years[y]||(years[y]={s:0,r:0,months:{},convs:{}});
+    Y.s+=r[2];Y.r+=r[3];Y.months[A.months[r[1]]]=(Y.months[A.months[r[1]]]||0)+r[2]+r[3];Y.convs[r[0]]=1;});
+  A.h.forEach(function(r){ if(keep[r[0]]) heat[r[1]]+=r[2]; });
+  var first=-1,last=-1; for(var i=0;i<nm;i++){ if(sent[i]+recv[i]){ if(first<0)first=i; last=i; } }
+  var total=0; for(i=0;i<nm;i++) total+=sent[i]+recv[i];
+  if(first<0){ $('monthly').innerHTML='<p class=small>No messages for this selection.</p>'; $('heat').innerHTML='';
+    $('actsum').textContent='0 messages'; $('years').tBodies[0].innerHTML=''; return; }
+  // ---- summary
+  var bm=first; for(i=first;i<=last;i++) if(sent[i]+recv[i]>sent[bm]+recv[bm]) bm=i;
+  var bh=0; for(i=1;i<168;i++) if(heat[i]>heat[bh]) bh=i;
+  $('actsum').innerHTML='<b>'+fmt(total)+'</b> messages from '+A.months[first]+' to '+A.months[last]+
+    ' &middot; busiest month <b>'+A.months[bm]+'</b> ('+fmt(sent[bm]+recv[bm])+') &middot; busiest hour <b>'+
+    DAYS[Math.floor(bh/24)]+' '+hourName(bh%24)+'</b>';
+  // ---- monthly stacked bars
+  var W=940,H=260,L=48,R=8,T=12,B=28,n=last-first+1,slot=(W-L-R)/n,bw=Math.max(2,Math.min(24,slot*0.72)),
+      max=0; for(i=first;i<=last;i++) max=Math.max(max,sent[i]+recv[i]);
+  var step=Math.pow(10,Math.floor(Math.log10(max||1))), nice=Math.ceil(max/step)*step; if(nice/step>6) step*=2;
+  var y=function(v){return T+(H-T-B)*(1-v/nice);}, svg=['<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Messages per month">'];
+  for(var g=0;g<=nice;g+=step){ svg.push('<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="#e4e4e4" stroke-width="1"/>'+
+    '<text x="'+(L-6)+'" y="'+(y(g)+4)+'" text-anchor="end" class="ax">'+fmt(g)+'</text>'); }
+  var rr=Math.min(4,bw/2);
+  function top(x,yTop,yBot){ var h=yBot-yTop; if(h<=0)return ''; var r=Math.min(rr,h);
+    return '<path d="M'+x+','+yBot+'V'+(yTop+r)+'Q'+x+','+yTop+' '+(x+r)+','+yTop+'H'+(x+bw-r)+'Q'+(x+bw)+','+yTop+' '+(x+bw)+','+(yTop+r)+'V'+yBot+'Z"'; }
+  for(i=first;i<=last;i++){
+    var x=L+(i-first)*slot+(slot-bw)/2, s=sent[i], r=recv[i], y0=y(0), ys=y(s), yt=y(s+r), gap=(s&&r)?2:0;
+    if(s) svg.push(r? '<rect x="'+x+'" y="'+ys+'" width="'+bw+'" height="'+(y0-ys)+'" fill="'+SENT+'"/>' : top(x,ys,y0)+' fill="'+SENT+'"/>');
+    if(r) svg.push(top(x,yt,ys-gap)+' fill="'+RECV+'"/>');
+    svg.push('<rect class="hit" x="'+(L+(i-first)*slot)+'" y="'+T+'" width="'+slot+'" height="'+(H-T-B)+'" data-i="'+i+'" fill="transparent"/>');
+    var mo=A.months[i]; if(mo.slice(5)==='01'||i===first) svg.push('<text x="'+(x+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" class="ax">'+mo.slice(0,4)+'</text>');
+  }
+  svg.push('<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#bdbdbd"/></svg>');
+  $('monthly').innerHTML=svg.join('');
+  $('monthly').querySelectorAll('.hit').forEach(function(el){var i=+el.dataset.i;
+    el.addEventListener('mousemove',function(e){showTip(e,'<b>'+A.months[i]+'</b><br>'+fmt(sent[i]+recv[i])+' messages<br>'+
+      '<span class=sw style="background:'+SENT+'"></span>'+fmt(sent[i])+' sent &nbsp; <span class=sw style="background:'+RECV+'"></span>'+fmt(recv[i])+' received');});
+    el.addEventListener('mouseleave',hideTip);});
+  // ---- heatmap hour x weekday
+  var hmax=Math.max.apply(null,heat)||1, cw=34, ch=24, hx=44, hy=18, hs=['<svg viewBox="0 0 '+(hx+24*cw)+' '+(hy+7*ch+4)+'" role="img" aria-label="Messages by weekday and hour">'];
+  for(var hh=0;hh<24;hh+=3) hs.push('<text x="'+(hx+hh*cw+cw/2)+'" y="12" text-anchor="middle" class="ax">'+hourName(hh).replace(' ','')+'</text>');
+  for(var d=0;d<7;d++){ hs.push('<text x="'+(hx-6)+'" y="'+(hy+d*ch+ch/2+4)+'" text-anchor="end" class="ax">'+DAYS[d]+'</text>');
+    for(hh=0;hh<24;hh++){ var v=heat[d*24+hh], c=v?RAMP[Math.min(6,Math.floor(Math.sqrt(v/hmax)*7))]:'#eef0f3';
+      hs.push('<rect class="cell" data-c="'+(d*24+hh)+'" x="'+(hx+hh*cw+1)+'" y="'+(hy+d*ch+1)+'" width="'+(cw-2)+'" height="'+(ch-2)+'" rx="3" fill="'+c+'"/>'); } }
+  hs.push('</svg>'); $('heat').innerHTML=hs.join('');
+  $('heat').querySelectorAll('.cell').forEach(function(el){var c=+el.dataset.c;
+    el.addEventListener('mousemove',function(e){showTip(e,'<b>'+DAYS[Math.floor(c/24)]+' '+hourName(c%24)+'</b><br>'+fmt(heat[c])+' messages');});
+    el.addEventListener('mouseleave',hideTip);});
+  // ---- yearly table
+  var rows=Object.keys(years).sort().reverse().map(function(yk){var Y=years[yk],bmk='',bmv=-1;
+    for(var k in Y.months) if(Y.months[k]>bmv){bmv=Y.months[k];bmk=k;}
+    return '<tr><td>'+yk+'</td><td class=n>'+fmt(Y.s+Y.r)+'</td><td class=n>'+fmt(Y.s)+'</td><td class=n>'+fmt(Y.r)+
+      '</td><td class=dt>'+bmk+' ('+fmt(bmv)+')</td><td class=n>'+fmt(Object.keys(Y.convs).length)+'</td></tr>';});
+  $('years').tBodies[0].innerHTML=rows.join('');
+}
+$('actwho').addEventListener('input',function(){ if(!this.value||A.convs.some(function(c){return c[0].toLowerCase()===$('actwho').value.trim().toLowerCase();})) render(); });
+$('actscope').addEventListener('change',render);
+var p=new URLSearchParams(location.search); if(p.get('who')) $('actwho').value=p.get('who');
+render();
+})();"""
 
 
 def _ts(m):
@@ -1352,6 +1441,56 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
         f"Saved contacts you've texted one-on-one, longest silence first, measured to the latest backup "
         f"({asof:%Y-%m-%d}). Adjust the filters to widen or narrow the list.",
         "".join(h), quiet_js))
+    # ---------------- 6. activity over time
+    conv_i = {c["conversation"]: i for i, c in enumerate(conv_rows)}
+    months_set, mcount, hcount = set(), defaultdict(lambda: [0, 0]), defaultdict(int)
+    for m in recs:
+        t = _ts(m)
+        if not t or m.get("event") or m["conversation"] not in conv_i:
+            continue
+        ci, ym = conv_i[m["conversation"]], t.strftime("%Y-%m")
+        months_set.add(ym)
+        mcount[(ci, ym)][0 if m["direction"] == "sent" else 1] += 1
+        hcount[(ci, t.weekday() * 24 + t.hour)] += 1
+    months = []
+    if months_set:
+        y0, m0 = map(int, min(months_set).split("-"))
+        y1, m1 = map(int, max(months_set).split("-"))
+        while (y0, m0) <= (y1, m1):
+            months.append(f"{y0:04d}-{m0:02d}")
+            y0, m0 = (y0 + 1, 1) if m0 == 12 else (y0, m0 + 1)
+    mi = {ym: i for i, ym in enumerate(months)}
+    act = {"convs": [[pretty_number(c["conversation"]), c["category"], c["file"]] for c in conv_rows],
+           "months": months,
+           "m": [[ci, mi[ym], v[0], v[1]] for (ci, ym), v in mcount.items()],
+           "h": [[ci, cell, n] for (ci, cell), n in hcount.items()]}
+    body = ("<div class='filterbar'><label>Show</label> <select id='actscope'><option value='people' selected>People"
+            "</option><option value='automated'>Automated</option><option value='all'>Everything</option></select>"
+            " <label>or one conversation</label> <input id='actwho' list='actlist' placeholder='type a name or number&hellip;'>"
+            "<datalist id='actlist'></datalist></div><p id='actsum'></p>"
+            "<h2>Messages per month</h2><p class='legend'><span class='sw' style='background:#257de0'></span>Sent by me "
+            "<span class='sw' style='background:#f47230'></span>Received</p><div id='monthly' class='chart'></div>"
+            "<h2>When you text: weekday by hour</h2><p class='small'>Darker = more messages. Your local time.</p>"
+            "<div id='heat' class='chart'></div>"
+            "<h2>By year</h2><table class='sortable' id='years'><thead><tr><th>Year</th><th class='n'>Messages</th>"
+            "<th class='n'>Sent</th><th class='n'>Received</th><th>Busiest month</th><th class='n'>Conversations</th>"
+            "</tr></thead><tbody></tbody></table><div id='tip' class='tip'></div>"
+            f"<script>window.ACT={json.dumps(act, ensure_ascii=False, separators=(',', ':'))};</script>")
+    write_file(site / "activity.html", report_page(
+        "Activity over time",
+        "Messages per month and by weekday and hour. Hover a bar or square for the numbers. Pick one conversation "
+        "to see just that person or group. Monthly totals are also in activity.csv.",
+        body, ACTIVITY_JS))
+    monthly = defaultdict(lambda: {"people_sent": 0, "people_received": 0, "automated": 0})
+    for (ci, ym), v in mcount.items():
+        row = monthly[ym]
+        if conv_rows[ci]["category"] == "people":
+            row["people_sent"] += v[0]
+            row["people_received"] += v[1]
+        else:
+            row["automated"] += v[0] + v[1]
+    write_csv(site / "activity.csv", [dict(month=ym, **monthly[ym]) for ym in months])
+
     return {"number_history_contacts": len(by_contact), "contacts_with_several_numbers": n_multi,
             "shared_numbers": len(shared), "contact_summary_rows": len(people)}
 

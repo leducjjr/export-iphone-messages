@@ -60,7 +60,20 @@ def main():
         shot((latest / "whats_new.html").as_uri(), "whats-new.png", 760)
         shot((arch / "conversations" / "Family.html").as_uri(), "no-longer-on-phone.png", 700)
         shot((arch / "numbers.html").as_uri(), "number-history.png", 420)
-        shot((arch / "contacts.html").as_uri(), "contact-summary.png", 420)
+        shot((arch / "contacts.html").as_uri(), "contact-summary.png", 360)
+        shot((arch / "quiet.html").as_uri(), "quiet.png", 330,
+             before=lambda: (pg.fill("#qm", "10"), pg.select_option("#qd", "180")))
+        shot((arch / "activity.html").as_uri(), "activity.png", 930)
+
+        def show_auto():
+            pg.click("#showauto")
+            pg.evaluate("document.getElementById('autosec').scrollIntoView()")
+        pg.goto((arch / "index.html").as_uri())
+        show_auto()
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(IMAGES / "automated.png"))
+        print("wrote", IMAGES / "automated.png")
+        shot((latest / "index.html").as_uri(), "daily-folder.png", 300)
         b.close()
 
 

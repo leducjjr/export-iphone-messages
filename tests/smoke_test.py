@@ -86,6 +86,7 @@ def main():
     check(cat.get("ACME-ALERT") == "automated", "sender ID -> automated")
     check(cat.get("+18885550123") == "people", "override file moves toll-free number to people")
     check(cat.get("900080001234") == "automated", "carrier number -> automated")
+    check(cat.get("Home Alarm") == "automated", "12-digit system number saved as a contact -> automated")
     check(cat.get("prize@spam.example") == "automated", "unknown email never replied -> automated")
     check(cat.get("Alex Rivera") == "people" and cat.get("Family") == "people", "people stay people")
     page = (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
@@ -123,13 +124,13 @@ def main():
     check("class='newtag'>NEW" in alex_page, "new messages tagged in transcript")
 
     arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
-    check(len(arch) == 25, f"archive keeps all 25 messages ever seen (got {len(arch)})")
+    check(len(arch) == 26, f"archive keeps all 26 messages ever seen (got {len(arch)})")
     check(arch["g23"]["on_phone"] == "no" and arch["g23"]["removed_from_phone_by"],
           "message deleted on the phone is kept and marked")
     check(arch["g30"]["first_seen_export"] == second.name.replace("Messages_", ""), "first_seen_export recorded")
     fam = next(c for c in read_csv(archive / "conversations.csv") if c["conversation"] == "Family")
     check("no longer on phone" in (archive / fam["file"]).read_text(encoding="utf-8"), "removed label in transcript")
-    check(len(read_csv(second / "messages.csv")) == 24, "daily messages.csv holds only what is on the phone now")
+    check(len(read_csv(second / "messages.csv")) == 25, "daily messages.csv holds only what is on the phone now")
     check(fam["not_on_phone"] == "1", "conversation counts messages no longer on the phone")
     check("gg23" in (archive / "search_data.js").read_text(encoding="utf-8"), "removed message still searchable")
 
@@ -153,8 +154,15 @@ def main():
     check(people.get("Jordan Park", {}).get("days_since_last") not in (None, "", "0"), "days since last message computed")
     quiet = (archive / "quiet.html").read_text(encoding="utf-8")
     check("Jordan Park" in quiet and "data-days=" in quiet, "quiet page lists contacts with silence length")
+    check("Home Alarm" not in people, "system numbers saved as contacts stay out of the contact summary")
     idx = (archive / "index.html").read_text(encoding="utf-8")
-    check(all(f in idx for f in ("numbers.html", "contacts.html", "quiet.html")), "reports linked from the index")
+    check(all(f in idx for f in ("numbers.html", "contacts.html", "quiet.html", "activity.html")), "reports linked from the index")
+    monthly = read_csv(archive / "activity.csv")
+    n_people = sum(1 for m in arch.values() if m["category"] == "people" and not m["event"])
+    check(sum(int(r["people_sent"]) + int(r["people_received"]) for r in monthly) == n_people,
+          f"activity.csv people totals match the archive ({n_people})")
+    check(monthly[0]["month"] < monthly[-1]["month"] and len({r["month"] for r in monthly}) == len(monthly),
+          "activity.csv has one row per month, in order")
 
     print("== run 3 (archive deleted -> rebuilt from earlier export folders)")
     shutil.rmtree(archive / "conversations")
@@ -162,7 +170,7 @@ def main():
     time.sleep(1.1)
     third = run(backup, exports)
     arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
-    check(len(arch) == 25, f"rebuilt archive has all 25 messages (got {len(arch)})")
+    check(len(arch) == 26, f"rebuilt archive has all 26 messages (got {len(arch)})")
     check(arch["g23"]["on_phone"] == "no", "rebuilt archive still marks the deleted message")
     check(arch["g1"]["first_seen_export"] == first.name.replace("Messages_", ""), "rebuilt archive keeps first-seen dates")
     check(arch["g3"]["attachments"].startswith("attachments/"), "rebuilt archive keeps attachment paths")

@@ -91,6 +91,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    every card a number is saved on), `contacts.html/.csv`, `quiet.html`. People = 1:1 conversations
    with a saved contact in the people category. Conversation start = first message after 8 h of
    silence; reply = direction switch within 24 h (median). "Days since" is measured to the backup date.
+   `activity.html/.csv`: data embedded as `window.ACT` (per-conversation monthly and weekday×hour
+   counts) and drawn client-side as SVG by `ACTIVITY_JS`. Colours come from the dataviz reference
+   palette (sent `#257de0`, received `#f47230`, validated; the orange is under 3:1 contrast, so the
+   yearly table is the required table view). Heatmap uses the blue sequential ramp.
    Reports are listed in `REPORTS` (nav on every report page and the index).
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
@@ -122,7 +126,9 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   empty stubs and are skipped and counted.
 - **What's new keys on `guid`**, so comparisons still work after renaming contacts or changing
   how the script names conversations. A conversation is "new" if all its messages are new.
-- **Automated vs. people** is decided from the handles, never from contact names. Businesses
+- **Automated vs. people** is decided from the handles, never from contact names. Digit-only
+  numbers longer than 11 digits without `+` count as carrier/system numbers (a real
+  case: an alarm company's 12-digit sender saved as a contact). Businesses
   saved with ordinary phone numbers stay in People unless overridden.
 - **Archive instead of full per-run copies** (owner's choice): daily runs would otherwise duplicate
   gigabytes of photos in OneDrive. Removed messages are **kept and labelled** (owner's choice), not
@@ -149,15 +155,16 @@ rule and the override file, and every what's-new count.
 To look at the pages, open `tests/_work/exports/index.html`.
 
 **Screenshots** in `docs/images/` come from `tests/make_screenshots.py`, which builds the mock
-backup with `demo=True` (friendlier texts, a generated picture, extra made-up contacts, and no
-test-only edge cases). Re-run it after visible UI changes. Never use real screenshots: the repo
+backup with `demo=True` (friendlier texts, a generated picture, extra made-up contacts, a few
+hundred generated messages over several years in local time, and no test-only edge cases). Every
+feature in the README tour has a screenshot. Re-run it after visible UI changes. Never use real screenshots: the repo
 is public.
 
 ## Roadmap
 
 The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
-and keep it current: move items to **Done** when they ship. Agreed next item: **6. Activity over
-time**.
+and keep it current: move items to **Done** when they ship. Agreed next item: **8. Attachment
+index**.
 
 New reports should be separate HTML pages linked from `index.html`, with sortable and filterable
 tables, plus a CSV when the data is tabular.

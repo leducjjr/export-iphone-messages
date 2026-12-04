@@ -14,16 +14,12 @@ Status: **Done** · **Next** · **Planned**
 | 3 | **Contact number history** | `numbers.html` / `numbers.csv`: each number per contact with first/last use and current/earlier status; `shared_numbers.csv` for numbers saved on several cards. |
 | 4 | **Contact summary** | `contacts.html` / `contacts.csv`: counts, first/last, busiest year, who starts conversations (8-hour gap), median reply times within 24 hours, group-chat messages. |
 | 5 | **Haven't talked in a while** | `quiet.html`: longest silence first, measured to the latest backup, filterable by silence length and message count. |
+| 6 | **Activity over time** | `activity.html` / `activity.csv`: monthly stacked bars (sent/received), weekday-by-hour heatmap, yearly table; everyone, people, automated, or one conversation. |
 | 9 | **Automated vs. personal** | Short codes, sender IDs, toll-free and carrier numbers, and unknown email senders are separated from people. Overrides go in `conversation_categories.csv`. |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned
-
-### Patterns
-
-**6. Activity over time.** Messages per month across all years, plus an hour-of-day by day-of-week
-chart showing when you text most.
 
 ### Content
 
@@ -37,7 +33,7 @@ unknown contacts, gathered on one page.
 
 ## Suggested order
 
-**Next:** 6 (activity over time), then 8 (attachment index), 7 (link library) and 10 (possible spam).
+**Next:** 8 (attachment index), then 7 (link library) and 10 (possible spam).
 
 ## Ideas noted along the way
 

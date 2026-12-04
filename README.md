@@ -11,41 +11,86 @@ No third-party software, no cloud service, Python standard library only.
 
 ---
 
-## Screenshots
+## Feature tour
 
-*All names, numbers and messages below are made-up demo data.*
+*Every screenshot uses made-up demo data, never real messages.*
 
-**All conversations**: search box, what's new since the last run, people listed first, with new
-messages and messages no longer on the phone counted per conversation.
+### All conversations
+
+The start page: a search box, what's new since the last run, links to the reports, and every
+conversation, with people listed first. Columns sort when clicked, and the filter box matches names
+or numbers. Counts show new messages and messages no longer on the phone.
 
 ![All conversations](docs/images/archive-index.png)
 
-**A conversation**: photos inline, reactions, replies and edits, the phone number used for each
-message, and a divider where a contact switched numbers.
+### People vs. automated
+
+Verification codes, alerts, toll-free numbers, sender IDs and system numbers are kept apart from
+people. Tick **Show automated** to see them. A conversation can be moved either way in
+`conversation_categories.csv`.
+
+![Automated conversations](docs/images/automated.png)
+
+### Conversation transcripts
+
+Laid out like the Messages app: photos inline, reactions, replies, edits and effects. Each message
+shows the phone number used, and a divider marks where a contact switched numbers.
 
 ![Conversation transcript](docs/images/conversation.png)
 
-**Search across every message**: filter by conversation, people or automated, sent or received,
-and dates. Click a date to jump to that message.
+### Search across every message
+
+Offline search with filters for conversation, people or automated, sent or received, and dates.
+Click a date to jump to that message.
 
 ![Search](docs/images/search.png)
 
-**What's new since the last export**: new messages, new conversations, number changes, new
-numbers, and messages that disappeared from the phone.
+### What's new since the last export
+
+New messages, new conversations, number changes, numbers seen for the first time, and messages
+that disappeared from the phone since the previous run.
 
 ![What's new](docs/images/whats-new.png)
 
-**Reports**: number history (every number each contact has used, and which is current) and a
-contact summary (messages, busiest year, who starts conversations, typical reply times).
+### Kept after deletion
+
+A message deleted from the phone stays in the archive, labelled with the date it was last seen.
+
+![Message no longer on the phone](docs/images/no-longer-on-phone.png)
+
+### Report: contact number history
+
+Every number or email each contact has used with you, first and last use, which one is current,
+and numbers saved on more than one contact card.
 
 ![Contact number history](docs/images/number-history.png)
 
+### Report: contact summary
+
+Per contact: messages, first and last, busiest year, who usually starts conversations, typical
+reply times (yours and theirs), and messages they sent in group chats.
+
 ![Contact summary](docs/images/contact-summary.png)
 
-**Kept after deletion**: a message deleted from the phone stays in the archive, labelled with the
-date it was last seen.
+### Report: haven't talked in a while
 
-![Message no longer on the phone](docs/images/no-longer-on-phone.png)
+People you used to text, longest silence first, with filters for how long and how many messages.
+
+![Haven't talked in a while](docs/images/quiet.png)
+
+### Report: activity over time
+
+Messages per month (sent and received), a weekday-by-hour heatmap of when you text, and a yearly
+table. Hover for numbers, and pick one conversation to see just that person or group.
+
+![Activity over time](docs/images/activity.png)
+
+### Each run's folder
+
+Every run also leaves a small dated folder with links to the archive, its what's-new report and
+the CSV files.
+
+![Daily export folder](docs/images/daily-folder.png)
 
 ## What you get
 
@@ -73,6 +118,7 @@ with a **"no longer on phone"** label and the date it was last seen.
 | `numbers.html` / `numbers.csv` | **Number history**: every number or email each saved contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card (`shared_numbers.csv`). |
 | `contacts.html` / `contacts.csv` | **Contact summary**: per contact you've texted one-on-one: messages sent and received, first and last, busiest year, share of conversations you started, typical reply time (yours and theirs), and messages they sent in group chats. |
 | `quiet.html` | **Haven't talked in a while**: contacts sorted by time since the last message, with filters for how long and how many messages you used to exchange. |
+| `activity.html` / `activity.csv` | **Activity over time**: messages per month (sent and received), a weekday-by-hour heatmap, and a yearly table, for everyone or one conversation. `activity.csv` has monthly totals. |
 | `messages.csv` | Every message in the archive, plus `on_phone`, `first_seen_export`, `last_seen_export` and `removed_from_phone_by`. |
 | `conversations.csv` | One row per conversation: category, participants and numbers, counts, first and last message. |
 | `archive.db` | The archive itself (SQLite). The HTML and CSV are regenerated from it on every run. |
@@ -273,8 +319,9 @@ day old. If nothing changed, the run simply reports no new messages.
 Conversations are sorted automatically:
 
 - **Automated:** short codes (for example `55555`), sender IDs with letters, toll-free numbers
-  (800, 833, 844, 855, 866, 877, 888), carrier or system numbers, and unknown email senders you
-  never replied to.
+  (800, 833, 844, 855, 866, 877, 888), carrier or system numbers (including any number of 12 or
+  more digits without a `+` country code, even if it's saved as a contact), and unknown email
+  senders you never replied to.
 - **People:** everything else, including all group chats.
 
 To move a conversation, copy `conversation_categories.example.csv` to

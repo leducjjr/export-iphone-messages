@@ -64,6 +64,7 @@ HANDLES = [
     (12, "+18885550123", "SMS"),        # toll-free
     (13, "900080001234", "SMS"),        # carrier/system number
     (14, "prize@spam.example", "iMessage"),  # unknown email, never replied
+    (15, "771234567890", "SMS"),        # 12-digit system number saved as a contact
 ]
 AFTER_HANDLES = [(6, "+12815550103", "iMessage"), (7, "+19365550177", "SMS")]
 
@@ -79,6 +80,7 @@ CHATS = [
     (12, "c12", "+18885550123", None, "SMS", 45, [12]),
     (13, "c13", "900080001234", None, "SMS", 45, [13]),
     (14, "c14", "prize@spam.example", None, "iMessage", 45, [14]),
+    (15, "c15", "771234567890", None, "SMS", 45, [15]),
     (20, "c20", "chat-long-1", "Z" * 85, "SMS", 43, [1, 3]),        # two long names that shorten
     (21, "c21", "chat-long-2", "Z" * 85 + "Y", "SMS", 43, [1, 3]),  # to the same file name
 ]
@@ -115,6 +117,7 @@ MESSAGES = [
     M(17, 12, "Appointment confirmed", ns(2025, 5, 3, 8), handle=12, service="SMS"),
     M(18, 13, "Carrier notice", ns(2025, 5, 4, 8), handle=13, service="SMS"),
     M(19, 14, "You won a prize", ns(2025, 5, 5, 8), handle=14),
+    M(24, 15, "Alarm armed", ns(2025, 5, 6, 8), handle=15, service="SMS"),
     M(20, 20, "Long name chat one", ns(2025, 6, 1, 8), handle=1, service="SMS"),
     M(21, 21, "Long name chat two", ns(2025, 6, 1, 9), handle=1, service="SMS"),
     M(22, 3, None, INT64_MIN, from_me=1, service="SMS"),                               # empty stub row: skipped
@@ -136,7 +139,8 @@ ATTACHMENTS = {3: ("~/Library/SMS/Attachments/aa/01/GUID1/IMG_0001.JPG", "image/
 
 CONTACTS = [("Alex", "Rivera", ["(281) 555-0101", "281-555-0102"]), ("Sam", "Lee", ["sam@example.com"]),
             ("Jordan", "Park", ["713-555-0199"]),
-            ("Rivera", "Home", ["+1 281 555 0101"])]   # same number on a second card (shared line)
+            ("Rivera", "Home", ["+1 281 555 0101"]),   # same number on a second card (shared line)
+            ("Home", "Alarm", ["771234567890"])]
 AFTER_CONTACT_NUMBERS = {"Alex": ["+1 281 555 0103"]}
 
 # Extra made-up conversations for documentation screenshots (demo=True); test-only edge cases are left out.
@@ -144,7 +148,8 @@ DEMO_SKIP_CHATS = {20, 21}
 DEMO_SKIP_MESSAGES = {20, 21, 22}
 DEMO_HANDLES = [(40, "+15125550144", "iMessage"), (41, "+15125550145", "iMessage"), (42, "+15125550146", "SMS")]
 DEMO_CHATS = [(40, "c40", "+15125550144", None, "iMessage", 45, [40]),
-              (41, "c41", "chat-book-club", "Book Club", "iMessage", 43, [40, 41, 42])]
+              (41, "c41", "chat-book-club", "Book Club", "iMessage", 43, [40, 41, 42]),
+              (42, "c42", "+15125550146", None, "SMS", 45, [42])]
 DEMO_MESSAGES = [
     M(40, 40, "Are we still on for Saturday?", ns(2025, 9, 12, 18), handle=40),
     M(41, 40, "Yes! 10am at the park", ns(2025, 9, 12, 18, 5), from_me=1, handle=40),
@@ -163,6 +168,34 @@ DEMO_TEXT = {1: "Hi! It's Alex", 2: "Great to hear from you! How's the new job?"
              8: "Welcome to the family chat", 10: "Look at the cake!", 11: "Dinner at 7 on Sunday?",
              23: "See you at the reunion", 30: "Changed numbers again, this one's for work",
              31: "Saved it, thanks"}
+
+DEMO_LINES = ["On my way", "Sounds good!", "Can you call me later?", "Ha, that's great", "Did you see the game?",
+              "Running late, 10 min", "Thanks!", "What time works?", "Grabbing coffee, want one?", "See you soon",
+              "Happy Friday!", "Love it", "Let me check and get back to you", "Yes!", "Good morning"]
+
+
+def demo_history():
+    """A few hundred made-up messages over several years so charts and reports look realistic."""
+    import random
+    rnd = random.Random(7)
+    out, rowid = [], 1000
+    plans = [(40, 40, dt.date(2023, 3, 1), dt.date(2026, 1, 8), 320),   # Taylor: steady, recent
+             (42, 42, dt.date(2023, 9, 1), dt.date(2025, 4, 20), 70)]   # Casey: went quiet in 2025
+    for chat, handle, start, end, n in plans:
+        span = (end - start).days
+        for _ in range(n):
+            day = start + dt.timedelta(days=int(span * rnd.random() ** 0.8))
+            hour = rnd.choices(range(24), weights=[1, 1, 0, 0, 0, 1, 2, 4, 6, 5, 4, 5, 7, 6, 5, 5, 6, 8, 10, 11,
+                                                   10, 8, 5, 2])[0]
+            if day.weekday() >= 5:
+                hour = min(23, hour + 1)
+            local = dt.datetime(day.year, day.month, day.day, hour, rnd.randrange(60)).astimezone()  # local time
+            when = int((local - APPLE_EPOCH).total_seconds() * 1_000_000_000)
+            out.append(M(rowid, chat, rnd.choice(DEMO_LINES), when, from_me=int(rnd.random() < 0.5), handle=handle,
+                         service="iMessage" if handle != 42 else "SMS"))
+            rowid += 1
+    return out
+
 
 DEMO_CONTACTS = [("Taylor", "Brooks", ["512-555-0144"]), ("Morgan", "Diaz", ["512-555-0145"]),
                  ("Casey", "Nguyen", ["512-555-0146"])]
@@ -229,7 +262,7 @@ def build(folder, state="before", demo=False):
         sms.execute("INSERT INTO chat VALUES(?,?,?,?,?,?)", (rowid, guid, ident, name, svc, style))
         for hid in members:
             sms.execute("INSERT INTO chat_handle_join VALUES(?,?)", (rowid, hid))
-    for chat, row in MESSAGES + (AFTER_MESSAGES if after else []) + (DEMO_MESSAGES if demo else []):
+    for chat, row in MESSAGES + (AFTER_MESSAGES if after else []) + (DEMO_MESSAGES + demo_history() if demo else []):
         if after and row["ROWID"] in AFTER_DELETED:
             continue
         if demo and row["ROWID"] in DEMO_SKIP_MESSAGES:
