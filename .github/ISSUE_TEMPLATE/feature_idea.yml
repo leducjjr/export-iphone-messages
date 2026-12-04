@@ -1,0 +1,21 @@
+name: Feature idea
+description: Suggest a new report, page or option.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. **This is public:** please describe what you'd like with made-up examples,
+        not real messages, names or phone numbers.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: The problem or question you have, for example "See every photo one person sent me in 2024".
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How might it work?
+      description: Optional. Where you'd expect to find it and what it would show.

@@ -1,0 +1,54 @@
+name: Bug report
+description: Something doesn't work or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. **Everything you post here is public.**
+        Your exports contain your private messages and other people's names and phone numbers,
+        so please don't paste them or post screenshots of your own conversations.
+        The console output with names and numbers removed is usually all that's needed.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed names, phone numbers, email addresses and message text from everything below.
+          required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      description: For example, "Ran the Export iPhone Messages shortcut, then opened Search and typed cat*".
+  - type: textarea
+    id: output
+    attributes:
+      label: Console output
+      description: Copy the text from the export window (from "Using backup" to "Open"). Replace names and numbers with XXX.
+      render: text
+  - type: dropdown
+    id: os
+    attributes:
+      label: Computer
+      options: [Windows 11, Windows 10, macOS, Linux, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options: [One-command installer, Downloaded the files by hand, Other]
+  - type: input
+    id: versions
+    attributes:
+      label: Python and iOS versions
+      description: Python from `py --version` (Windows) or `python3 --version`; iOS from Settings > General > About.
+      placeholder: Python 3.13.1, iOS 27.2

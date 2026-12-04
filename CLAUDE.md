@@ -20,7 +20,10 @@ Layout under the output root (the `.bat` uses `.\exports`):
   in it is in the archive, only `Messages_YYYY-MM-DD_HHMMSS` names are touched, and age comes from
   the name, never file times.
 
-License: MIT (`LICENSE`, SPDX headers in the script and installers). User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`. When outside
+License: MIT (`LICENSE`, SPDX headers in the script and installers). Feedback: Issues with forms
+(`.github/ISSUE_TEMPLATE/`: bug report with a required privacy checkbox, feature idea; blank issues
+off; questions go to Discussions Q&A), `SECURITY.md` (private vulnerability reporting is on),
+`CONTRIBUTING.md`. Every channel warns that posts are public: no real messages, names or numbers. User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`. When outside
 projects or docs inform a solution, credit them in the README's **Acknowledgements** section.
 
 ## How the owner uses it

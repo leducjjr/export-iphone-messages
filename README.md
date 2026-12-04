@@ -42,7 +42,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 **Running it**
 - [Quick install](#quick-install) with one command, or [Windows setup](#one-time-setup-windows) by hand, [Mac and Linux](#mac-and-linux), [options](#options)
 - [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
-- [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone)
+- [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone) and [getting help](#getting-help-and-feedback)
 
 ## Quick install
 
@@ -696,6 +696,19 @@ This is handy for scheduled exports.
   messages database (`raw/`), so old daily folders are cleaned up after 30 days (see above).
 - **Privacy:** exports contain your private messages. Keep them out of this repository
   (`exports/` is git-ignored) and be careful where they sync.
+
+## Getting help and feedback
+
+- **Questions or setup help:** ask in [Discussions](https://github.com/leducjjr/export_iphone_messages/discussions).
+- **Something broken:** open a [bug report](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
+- **Ideas:** open a [feature idea](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
+- **Security problems:** report them [privately](https://github.com/leducjjr/export_iphone_messages/security/advisories/new)
+  (see [SECURITY.md](SECURITY.md)).
+
+**Everything posted on GitHub is public.** Your exports hold your private messages and other
+people's names and phone numbers, so never post screenshots of your own archive or attach exported
+files. The text from the export window, with names and numbers replaced by `XXX`, is usually all
+that's needed. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
