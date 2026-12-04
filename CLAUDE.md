@@ -193,7 +193,8 @@ is public.
 
 The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
 and keep it current: move items to **Done** when they ship. All ten original
-roadmap items are done; check the "Ideas noted along the way" list with the owner before picking new work.
+roadmap items are done and nothing is planned. The owner declined the remaining ideas (listed under
+"Decided against"); don't start new work without asking.
 
 New reports should be separate HTML pages linked from `index.html`, with sortable and filterable
 tables, plus a CSV when the data is tabular.

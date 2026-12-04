@@ -27,10 +27,15 @@ Status: **Done** · **Next** · **Planned**
 
 ## Planned
 
-All ten original roadmap items are done. New ideas go below; promote one to **Next** when agreed.
+Nothing planned. Every roadmap item is done, and the owner is happy with the tool as it is
+(December 2026). New ideas go below; check with the owner before starting one.
 
 ## Ideas noted along the way
 
-- Hide your own other numbers (for example, a second phone saved on your own contact card) from
-  group member lists, as an option.
+None open.
+
+## Decided against
+
+- Hiding your own other numbers (for example, a second phone saved on your own contact card) from
+  group member lists.
 - Quieter console output on scheduled runs when nothing has changed.
