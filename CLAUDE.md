@@ -3,7 +3,7 @@
 ## What this project is
 
 A personal tool that exports iPhone Messages from a **local, unencrypted iPhone backup** on
-Windows into browsable HTML, offline search, and CSV. It is run **repeatedly** (manually or from
+Windows (the owner's platform; Mac and Linux are supported for people he shares it with) into browsable HTML, offline search, and CSV. It is run **repeatedly** (manually or from
 Task Scheduler, possibly daily).
 
 Layout under the output root (the `.bat` uses `.\exports`):
@@ -169,7 +169,11 @@ folders (checking every safeguard). It checks the archive (count,
 removed marking, first-seen dates, attachment paths), the lightweight daily folders, and: attributedBody decoding, contact names, tapbacks, replies, edits, effects, recovered
 placeholder dates, skipped stubs, app-message labels, attachments (copied and missing), number
 merging, per-message numbers, number-change dividers, unique file names, every classification
-rule and the override file, and every what's-new count.
+rule and the override file, every what's-new count, thumbnail fallback between converters, and a
+pillow-heif that is installed but blocked from loading. With pillow-heif installed, the mock has a
+real and a damaged HEIC and the thumbnails are checked too. `_wic_converter` can't run on Linux:
+it was verified on the owner's Windows PC (390 HEIC photos, portrait photos upright). Re-check
+there after touching it.
 
 To look at the pages, open `tests/_work/exports/index.html`.
 

@@ -1,6 +1,7 @@
 # export_iphone_messages
 
-A repeatable, free export of iPhone **Messages** (iMessage, SMS, RCS) on a Windows PC.
+A repeatable, free export of iPhone **Messages** (iMessage, SMS, RCS) on a Windows PC
+(Mac and Linux work too; see [Mac and Linux](#mac-and-linux)).
 
 It reads the local iPhone backup that Apple's **Apple Devices** app makes. Every message it has
 ever exported goes into one cumulative **archive**, with readable transcripts, offline search
@@ -183,7 +184,8 @@ On a Mac or Linux, see [Mac and Linux](#mac-and-linux) instead.
 
 On the GitHub page, click **Code → Download ZIP**, unzip it, and put the folder wherever you
 want the exports to live. A OneDrive folder works well if you want to open them from several PCs.
-You only need two files: `export_iphone_messages.py` and `export_iphone_messages.bat`.
+You only need two files: `export_iphone_messages.py` and `export_iphone_messages.bat`
+(`export_iphone_messages.sh` on Mac or Linux).
 
 ### 2. Make sure Python 3.9 or newer is installed
 
@@ -325,7 +327,7 @@ Photos are stored only in the archive, so they can't be recovered this way.
 
 ### Options
 
-Add these after the file name in the `.bat`, or run `py export_iphone_messages.py --help`.
+Add these after the file name in the `.bat` (or `.sh`), or run `py export_iphone_messages.py --help`.
 
 | Option | Effect |
 |---|---|
@@ -514,10 +516,14 @@ This is handy for scheduled exports.
 
 What's planned next: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-- `export_iphone_messages.py` is a single file using only the standard library.
+- `export_iphone_messages.py` is a single file using only the standard library. HEIC thumbnails
+  use Windows' own decoder through `ctypes` on Windows, and optional `pillow` + `pillow-heif`
+  elsewhere.
 - `tests/smoke_test.py` builds a fake backup (`tests/make_mock_backup.py`), runs several exports
   (before and after changes on the phone, rebuilding a deleted archive, seeding from an
-  early-version export folder) and checks the results. Run `python tests/smoke_test.py` before committing changes.
+  early-version export folder, cleanup) and checks the results. With `pillow-heif` installed
+  it also checks real and damaged HEIC thumbnails. The Windows decoder can only be tested on
+  Windows: run an export there and look for `made with Windows (N)`. Run `python tests/smoke_test.py` before committing changes.
 - `tests/make_screenshots.py` regenerates the README screenshots from made-up demo data (needs
   `pip install playwright` and `python -m playwright install chromium`; dev only).
 - See [`CLAUDE.md`](CLAUDE.md) for architecture, design decisions and the roadmap, and
