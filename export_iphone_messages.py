@@ -1433,7 +1433,7 @@ def _thumb_converters():
                 im.convert("RGB").save(dest, "JPEG", quality=80)
         convs.append(("pillow-heif", pil))
     except Exception as e:                            # not installed, or installed but blocked from loading
-        if importlib.util.find_spec("pillow_heif") or importlib.util.find_spec("PIL"):
+        if importlib.util.find_spec("pillow_heif"):   # installed but couldn't load (not just absent)
             errors.append(f"pillow-heif: {type(e).__name__}: {e}")
     return convs, errors
 
@@ -2392,7 +2392,7 @@ def run_export(args):
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
     thumb_stats = make_thumbnails(archive_dir, all_records, enabled=not args.no_thumbnails)
     if not args.no_thumbnails and thumb_stats["heic_photos"]:
-        if thumb_stats["load_error"]:
+        if thumb_stats["load_error"] and not thumb_stats["thumbnails_made"]:   # only matters if nothing worked
             log(f"  Note: {thumb_stats['load_error'][:200]}" + (
                 " (on Windows this is usually Smart App Control blocking pillow-heif; not needed there)."
                 if "pillow-heif" in thumb_stats["load_error"] and sys.platform == "win32" else ""))
