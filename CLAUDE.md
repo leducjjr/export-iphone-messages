@@ -74,7 +74,8 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   ASCII and work in Windows PowerShell 5.1 (`$ErrorActionPreference='Continue'` because native
   stderr would otherwise stop it); shortcuts use WScript.Shell with a `.url` fallback in case
   PowerShell is restricted. PowerShell can't be run in the dev workspace, so check it on Windows
-  after changes. The smoke test checks both installers' file lists exist and the `--list-backups`
+  after changes. Verified on the owner's PC (Windows PowerShell 5.1, Smart App Control on, 2026-12-04):
+  Python found, shortcuts created with WScript.Shell, task scheduled, first export ran. The smoke test checks both installers' file lists exist and the `--list-backups`
   words the PowerShell installer looks for.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
   feature added, and extend the mock backup if needed.
