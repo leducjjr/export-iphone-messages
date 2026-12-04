@@ -1,0 +1,19 @@
+# Exported messages are personal data - never commit them
+exports/
+Messages_*/
+
+# Personal category overrides (contain real names / phone numbers).
+# Start from conversation_categories.example.csv instead.
+conversation_categories.csv
+
+# Databases and backups
+*.db
+*.sqlite
+*.sqlitedb
+
+# Python
+__pycache__/
+*.pyc
+
+# Test output
+tests/_work/
