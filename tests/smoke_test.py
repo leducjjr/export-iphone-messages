@@ -460,6 +460,11 @@ def main():
     check(res.returncode == 0 and (inst / "export_iphone_messages.py").exists()
           and os.access(inst / "export_iphone_messages.sh", os.X_OK), "install.sh installs the script")
 
+    cl = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    check("## Unreleased" in cl and re.search(r"^## v\d+\.\d+\.\d+ \(\d{4}-\d\d-\d\d\)$", cl, re.M)
+          and "CHANGELOG.md" in (REPO / "README.md").read_text(encoding="utf-8"),
+          "CHANGELOG.md has an Unreleased section and dated versions, and the README links to it")
+
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))
     import export_iphone_messages as xm

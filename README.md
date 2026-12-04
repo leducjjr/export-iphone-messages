@@ -42,6 +42,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 **Running it**
 - [Quick install](#quick-install) with one command, or [Windows setup](#one-time-setup-windows) by hand, [Mac and Linux](#mac-and-linux), [options](#options)
 - [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
+- [What changed in each release](CHANGELOG.md)
 - [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone), [encrypted backups](#encrypted-backups) and [getting help](#getting-help-and-feedback)
 
 ## Quick install
@@ -64,7 +65,8 @@ It walks you through everything:
 5. Offers to run the export every day (Task Scheduler).
 6. If an iPhone backup is already on the PC, offers to run the first export and opens the archive.
 
-Run the same line again to **update** to the newest version; your exports are never touched. To
+Run the same line again to **update** to the newest version; your exports are never touched. The
+[changelog](CHANGELOG.md) lists what changed in each release. To
 **remove** it, run the line and answer **U**: the program files, shortcuts and schedule are removed
 and your exports are kept.
 
