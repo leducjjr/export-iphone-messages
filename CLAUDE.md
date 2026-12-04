@@ -112,7 +112,10 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    with a saved contact in the people category. Conversation start = first message after 8 h of
    silence; reply = direction switch within 24 h (median). "Days since" is measured to the backup date.
    `activity.html/.csv`: data embedded as `window.ACT` (per-conversation monthly and weekday×hour
-   counts) and drawn client-side as SVG by `ACTIVITY_JS`. Colours come from the dataviz reference
+   counts, plus `d` = per-day counts as days since the first month) and drawn client-side as SVG by
+   `ACTIVITY_JS`. Clicks go to Search through `searchURL()` (month → day chart; day, year, heatmap
+   square → `search.html?from/to` or `?wd=&hr=` with the page's scope or conversation). Search reads
+   `q, mode, cat, conv, from, to, wd, hr` from the URL; weekday/hour show as a removable chip. Colours come from the dataviz reference
    palette (sent `#257de0`, received `#f47230`, validated; the orange is under 3:1 contrast, so the
    yearly table is the required table view). Heatmap uses the blue sequential ramp.
    **Export history**: `Archive.record_run` stores each run's summary in the `runs` table of

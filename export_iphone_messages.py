@@ -561,6 +561,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   <label><input type='checkbox' id='ed'> Edited messages only</label>
   <label><input type='checkbox' id='pv' checked> Previews</label>
 </div>
+<p id='slot' class='small' style='display:none'><span class='chip'><span id='slottxt'></span>
+  <a href='#' id='slotx' title='Remove this filter'>&times;</a></span></p>
 <div id='status'>Loading messages&hellip;</div>
 <p><button id='csv' type='button' style='display:none'>Save all matches as CSV</button></p>
 <table class='sortable' id='res'><thead><tr><th data-k='1'>Date</th><th data-k='0'>Conversation</th><th data-k='3'>From</th><th data-k='4'>Message</th></tr></thead><tbody></tbody></table>
@@ -612,6 +614,12 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   var dl = $('convlist'); CONVS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; dl.appendChild(o); });
   var sortK = 1, sortAsc = false, timer = null, last = [];
+  // weekday (Mon = 0) and hour filters, set from the Activity page's heatmap
+  var WD = null, HR = null, WDN = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+  function wdOf(m){ var d = new Date(+m[1].substr(0, 4), +m[1].substr(5, 2) - 1, +m[1].substr(8, 2)); return (d.getDay() + 6) % 7; }
+  function hourName(h){ return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM'); }
+  function slotText(){ return 'Only ' + (WD !== null ? WDN[WD] : 'every day') +
+    (HR !== null ? ', ' + hourName(HR) + ' to ' + hourName((HR + 1) % 24) : ''); }
   $('csv').addEventListener('click', function(){       // every match, not just the first 500 shown
     function q(v){ v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     var lines = ['date_local,conversation,from,direction,message,earlier_versions,no_longer_on_phone'].concat(last.map(function(m){
@@ -637,9 +645,10 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
     $('hint').textContent = HINTS[$('mode').value];
     var mt = matchers(), ts = mt.res, cv = $('conv').value.trim().toLowerCase(), cat = $('cat').value,
         dir = $('dir').value, f = $('from').value, to = $('to').value, edOnly = $('ed').checked;
+    $('slot').style.display = (WD !== null || HR !== null) ? '' : 'none';
     if (mt.err) { $('status').textContent = 'That regular expression isn\u2019t valid: ' + mt.err;
       $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
-    if (!ts.length && !cv && !f && !to && !edOnly) { $('status').textContent = MSGS.length.toLocaleString() +
+    if (!ts.length && !cv && !f && !to && !edOnly && WD === null && HR === null) { $('status').textContent = MSGS.length.toLocaleString() +
       ' messages loaded. Type a word, pick a conversation, or choose dates to list messages.';
       $('res').tBodies[0].innerHTML = ''; $('csv').style.display = 'none'; last = []; return; }
     var hits = [];
@@ -651,6 +660,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       if (to && m[1].substr(0,10) > to) continue;
       if (cv && c[0].toLowerCase().indexOf(cv) < 0) continue;
       if (edOnly && !m[8]) continue;
+      if (WD !== null && wdOf(m) !== WD) continue;
+      if (HR !== null && +m[1].substr(11, 2) !== HR) continue;
       var ok = true, txt = TXT[i];
       for (var j = 0; j < ts.length; j++) if (!ts[j].test(txt)) { ok = false; break; }
       if (ok) hits.push(m);
@@ -684,6 +695,11 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   var p = new URLSearchParams(location.search);
   if (p.get('q')) $('q').value = p.get('q');
   if (p.get('mode')) $('mode').value = p.get('mode');
+  ['conv', 'from', 'to'].forEach(function(k){ if (p.get(k)) $(k).value = p.get(k); });
+  if (p.get('wd') !== null && p.get('wd') !== '') WD = +p.get('wd');
+  if (p.get('hr') !== null && p.get('hr') !== '') HR = +p.get('hr');
+  $('slottxt').textContent = slotText();
+  $('slotx').addEventListener('click', function(e){ e.preventDefault(); WD = HR = null; run(); });
   if (p.get('cat') !== null) $('cat').value = p.get('cat');
   run();
 })();
@@ -2051,6 +2067,17 @@ function showTip(e,html){tip.innerHTML=html;tip.style.display='block';
 function hideTip(){tip.style.display='none';}
 function fmt(n){return n.toLocaleString();}
 function hourName(h){return (h%12||12)+(h<12?' AM':' PM');}
+function pad(n){return (n<10?'0':'')+n;}
+function searchURL(extra){                         // the same messages on the Search page
+  var p=new URLSearchParams(), who=$('actwho').value.trim(), sc=$('actscope').value;
+  if(who){ p.set('conv',who); p.set('cat',''); } else p.set('cat', sc==='all'?'':sc);
+  for(var k in extra) p.set(k, extra[k]);
+  return 'search.html?'+p.toString();
+}
+var D0=new Date(A.months.length?A.months[0]+'-01T00:00:00':0), openMonth=-1;
+function dayISO(off){var d=new Date(D0.getFullYear(),D0.getMonth(),D0.getDate()+off);
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function lastDay(ym){var y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+'-'+pad(new Date(y,m,0).getDate());}
 function selected(){
   var who=$('actwho').value.trim().toLowerCase(), scope=$('actscope').value, keep={};
   A.convs.forEach(function(c,i){
@@ -2096,8 +2123,11 @@ function render(){
   $('monthly').innerHTML=svg.join('');
   $('monthly').querySelectorAll('.hit').forEach(function(el){var i=+el.dataset.i;
     el.addEventListener('mousemove',function(e){showTip(e,'<b>'+A.months[i]+'</b><br>'+fmt(sent[i]+recv[i])+' messages<br>'+
-      '<span class=sw style="background:'+SENT+'"></span>'+fmt(sent[i])+' sent &nbsp; <span class=sw style="background:'+RECV+'"></span>'+fmt(recv[i])+' received');});
-    el.addEventListener('mouseleave',hideTip);});
+      '<span class=sw style="background:'+SENT+'"></span>'+fmt(sent[i])+' sent &nbsp; <span class=sw style="background:'+RECV+'"></span>'+fmt(recv[i])+' received'+
+      '<br><span class=small>Click to see the days</span>');});
+    el.addEventListener('mouseleave',hideTip);
+    el.addEventListener('click',function(){ openMonth=i; renderDays(keep); $('daysec').scrollIntoView({behavior:'smooth',block:'nearest'}); });});
+  renderDays(keep);
   // ---- heatmap hour x weekday
   var hmax=Math.max.apply(null,heat)||1, cw=34, ch=24, hx=44, hy=18, hs=['<svg viewBox="0 0 '+(hx+24*cw)+' '+(hy+7*ch+4)+'" role="img" aria-label="Messages by weekday and hour">'];
   for(var hh=0;hh<24;hh+=3) hs.push('<text x="'+(hx+hh*cw+cw/2)+'" y="12" text-anchor="middle" class="ax">'+hourName(hh).replace(' ','')+'</text>');
@@ -2106,15 +2136,50 @@ function render(){
       hs.push('<rect class="cell" data-c="'+(d*24+hh)+'" x="'+(hx+hh*cw+1)+'" y="'+(hy+d*ch+1)+'" width="'+(cw-2)+'" height="'+(ch-2)+'" rx="3" fill="'+c+'"/>'); } }
   hs.push('</svg>'); $('heat').innerHTML=hs.join('');
   $('heat').querySelectorAll('.cell').forEach(function(el){var c=+el.dataset.c;
-    el.addEventListener('mousemove',function(e){showTip(e,'<b>'+DAYS[Math.floor(c/24)]+' '+hourName(c%24)+'</b><br>'+fmt(heat[c])+' messages');});
-    el.addEventListener('mouseleave',hideTip);});
+    el.addEventListener('mousemove',function(e){showTip(e,'<b>'+DAYS[Math.floor(c/24)]+' '+hourName(c%24)+'</b><br>'+fmt(heat[c])+
+      ' messages<br><span class=small>Click to read them</span>');});
+    el.addEventListener('mouseleave',hideTip);
+    el.addEventListener('click',function(){ if(heat[c]) location.href=searchURL({wd:Math.floor(c/24),hr:c%24}); });});
   // ---- yearly table
   var rows=Object.keys(years).sort().reverse().map(function(yk){var Y=years[yk],bmk='',bmv=-1;
     for(var k in Y.months) if(Y.months[k]>bmv){bmv=Y.months[k];bmk=k;}
     return '<tr><td>'+yk+'</td><td class=n>'+fmt(Y.s+Y.r)+'</td><td class=n>'+fmt(Y.s)+'</td><td class=n>'+fmt(Y.r)+
-      '</td><td class=dt>'+bmk+' ('+fmt(bmv)+')</td><td class=n>'+fmt(Object.keys(Y.convs).length)+'</td></tr>';});
+      '</td><td class=dt>'+bmk+' ('+fmt(bmv)+')</td><td class=n>'+fmt(Object.keys(Y.convs).length)+'</td>'+
+      '<td><a href="'+searchURL({from:yk+'-01-01',to:yk+'-12-31'})+'">messages</a></td></tr>';});
   $('years').tBodies[0].innerHTML=rows.join('');
 }
+// ---- days of the month that was clicked
+function renderDays(keep){
+  if(openMonth<0||!A.d){ $('daysec').style.display='none'; return; }
+  var ym=A.months[openMonth], y=+ym.slice(0,4), mo=+ym.slice(5,7), nd=new Date(y,mo,0).getDate(),
+      start=Math.round((new Date(y,mo-1,1)-D0)/864e5), s=new Array(nd).fill(0), r=new Array(nd).fill(0);
+  A.d.forEach(function(x){ if(!keep[x[0]])return; var k=x[1]-start; if(k>=0&&k<nd){ s[k]+=x[2]; r[k]+=x[3]; } });
+  var tot=0,max=0; for(var k=0;k<nd;k++){ tot+=s[k]+r[k]; max=Math.max(max,s[k]+r[k]); }
+  $('daysec').style.display='';
+  $('dayhead').innerHTML='Days in '+ym+' <span class="small">&middot; '+fmt(tot)+' messages &middot; <a href="'+
+    searchURL({from:ym+'-01',to:lastDay(ym)})+'">read them all</a> &middot; <a href="#" id="dayclose">close</a></span>';
+  $('dayclose').addEventListener('click',function(e){e.preventDefault();openMonth=-1;renderDays(keep);});
+  var W=940,H=200,L=48,R=8,T=10,B=26,slot=(W-L-R)/nd,bw=Math.max(3,slot*0.72),
+      step=Math.pow(10,Math.floor(Math.log10(max||1))),nice=Math.ceil((max||1)/step)*step; if(nice/step>6)step*=2;
+  var yy=function(v){return T+(H-T-B)*(1-v/nice);}, o=['<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Messages per day">'];
+  for(var g=0;g<=nice;g+=step) o.push('<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy(g)+'" y2="'+yy(g)+'" stroke="#e4e4e4"/>'+
+    '<text x="'+(L-6)+'" y="'+(yy(g)+4)+'" text-anchor="end" class="ax">'+fmt(g)+'</text>');
+  for(k=0;k<nd;k++){ var x=L+k*slot+(slot-bw)/2, y0=yy(0), ys=yy(s[k]), yt=yy(s[k]+r[k]), gap=(s[k]&&r[k])?2:0;
+    if(s[k]) o.push('<rect x="'+x+'" y="'+ys+'" width="'+bw+'" height="'+(y0-ys)+'" fill="'+SENT+'"/>');
+    if(r[k]) o.push('<rect x="'+x+'" y="'+yt+'" width="'+bw+'" height="'+Math.max(0,ys-gap-yt)+'" rx="2" fill="'+RECV+'"/>');
+    o.push('<rect class="hit" x="'+(L+k*slot)+'" y="'+T+'" width="'+slot+'" height="'+(H-T-B)+'" data-k="'+k+'" fill="transparent"/>');
+    if(k===0||(k+1)%5===0) o.push('<text x="'+(x+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" class="ax">'+(k+1)+'</text>'); }
+  o.push('<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy(0)+'" y2="'+yy(0)+'" stroke="#bdbdbd"/></svg>');
+  $('days').innerHTML=o.join('');
+  var wk=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  $('days').querySelectorAll('.hit').forEach(function(el){var k=+el.dataset.k, iso=ym+'-'+pad(k+1);
+    el.addEventListener('mousemove',function(e){showTip(e,'<b>'+wk[new Date(y,mo-1,k+1).getDay()]+' '+iso+'</b><br>'+
+      fmt(s[k]+r[k])+' messages<br><span class=sw style="background:'+SENT+'"></span>'+fmt(s[k])+' sent &nbsp; '+
+      '<span class=sw style="background:'+RECV+'"></span>'+fmt(r[k])+' received<br><span class=small>Click to read them</span>');});
+    el.addEventListener('mouseleave',hideTip);
+    el.addEventListener('click',function(){ if(s[k]+r[k]) location.href=searchURL({from:iso,to:iso}); });});
+}
+$('actday').addEventListener('change',function(){ if(this.value) location.href=searchURL({from:this.value,to:this.value}); });
 $('actwho').addEventListener('input',function(){ if(!this.value||A.convs.some(function(c){return c[0].toLowerCase()===$('actwho').value.trim().toLowerCase();})) render(); });
 $('actscope').addEventListener('change',render);
 var p=new URLSearchParams(location.search); if(p.get('who')) $('actwho').value=p.get('who');
@@ -2354,6 +2419,7 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
     # ---------------- 6. activity over time
     conv_i = {c["conversation"]: i for i, c in enumerate(conv_rows)}
     months_set, mcount, hcount = set(), defaultdict(lambda: [0, 0]), defaultdict(int)
+    dcount = defaultdict(lambda: [0, 0])
     for m in recs:
         t = _ts(m)
         if not t or m.get("event") or m["conversation"] not in conv_i:
@@ -2362,6 +2428,7 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
         months_set.add(ym)
         mcount[(ci, ym)][0 if m["direction"] == "sent" else 1] += 1
         hcount[(ci, t.weekday() * 24 + t.hour)] += 1
+        dcount[(ci, t.date())][0 if m["direction"] == "sent" else 1] += 1
     months = []
     if months_set:
         y0, m0 = map(int, min(months_set).split("-"))
@@ -2374,22 +2441,30 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
            "months": months,
            "m": [[ci, mi[ym], v[0], v[1]] for (ci, ym), v in mcount.items()],
            "h": [[ci, cell, n] for (ci, cell), n in hcount.items()]}
+    if months:                                     # per-day counts, as days since the first month began
+        d0 = dt.date.fromisoformat(months[0] + "-01")
+        act["d"] = [[ci, (d - d0).days, v[0], v[1]] for (ci, d), v in dcount.items()]
     body = ("<div class='filterbar'><label>Show</label> <select id='actscope'><option value='people' selected>People"
             "</option><option value='automated'>Automated</option><option value='all'>Everything</option></select>"
             " <label>or one conversation</label> <input id='actwho' list='actlist' placeholder='type a name or number&hellip;'>"
             "<datalist id='actlist'></datalist></div><p id='actsum'></p>"
             "<h2>Messages per month</h2><p class='legend'><span class='sw' style='background:#257de0'></span>Sent by me "
-            "<span class='sw' style='background:#f47230'></span>Received</p><div id='monthly' class='chart'></div>"
-            "<h2>When you text: weekday by hour</h2><p class='small'>Darker = more messages. Your local time.</p>"
+            "<span class='sw' style='background:#f47230'></span>Received &nbsp;<span class='small'>Click a month to see "
+            "its days.</span></p><div id='monthly' class='chart'></div>"
+            "<div id='daysec' style='display:none'><h2 id='dayhead'></h2><div id='days' class='chart'></div></div>"
+            "<p class='small'><label>Go to a day: <input type='date' id='actday'></label> opens every message from that "
+            "day in Search.</p>"
+            "<h2>When you text: weekday by hour</h2><p class='small'>Darker = more messages. Your local time. "
+            "Click a square to read those messages.</p>"
             "<div id='heat' class='chart'></div>"
             "<h2>By year</h2><table class='sortable' id='years'><thead><tr><th>Year</th><th class='n'>Messages</th>"
             "<th class='n'>Sent</th><th class='n'>Received</th><th>Busiest month</th><th class='n'>Conversations</th>"
-            "</tr></thead><tbody></tbody></table><div id='tip' class='tip'></div>"
+            "<th></th></tr></thead><tbody></tbody></table><div id='tip' class='tip'></div>"
             f"<script>window.ACT={json.dumps(act, ensure_ascii=False, separators=(',', ':'))};</script>")
     write_file(site / "activity.html", report_page(
         "Activity over time",
-        "Messages per month and by weekday and hour. Hover a bar or square for the numbers. Pick one conversation "
-        "to see just that person or group. Monthly totals are also in activity.csv.",
+        "Messages per month, per day and by weekday and hour. Hover a bar or square for the numbers; click it to read "
+        "those messages. Pick one conversation to see just that person or group. Monthly totals are also in activity.csv.",
         body, ACTIVITY_JS))
     monthly = defaultdict(lambda: {"people_sent": 0, "people_received": 0, "automated": 0})
     for (ci, ym), v in mcount.items():

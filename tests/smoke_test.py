@@ -89,6 +89,13 @@ def main():
         t = page.read_text(encoding="utf-8")
         check("<nav class='side'>" in t and "Reports: " not in t, f"left-side panel replaces the old header on {page.name}")
         check("rel='icon'" in t and "data:image/svg+xml" in t and "class=logo" in t, f"logo and tab icon on {page.name}")
+    ap = (archive / "activity.html").read_text(encoding="utf-8")
+    act = json.loads(ap.split("window.ACT=", 1)[1].split(";</script>", 1)[0])
+    check(sum(x[2] + x[3] for x in act["d"]) == sum(x[2] + x[3] for x in act["m"]),
+          "activity per-day counts add up to the monthly counts")
+    check("searchURL({wd:" in ap and "searchURL({from:iso,to:iso})" in ap, "heatmap squares and days link to Search")
+    check("['conv', 'from', 'to'].forEach" in sp and "WD !== null && wdOf(m) !== WD" in sp,
+          "search accepts conversation, dates, weekday and hour from the link")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")
     g3 = next(m for m in smsgs if m[5] == "gg3")

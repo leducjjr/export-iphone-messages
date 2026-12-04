@@ -165,7 +165,10 @@ People you used to text, longest silence first, with filters for how long and ho
 ### Report: activity over time
 
 Messages per month (sent and received), a weekday-by-hour heatmap of when you text, and a yearly
-table. Hover for numbers, and pick one conversation to see just that person or group.
+table. Hover for numbers, and pick one conversation to see just that person or group. Everything is
+clickable: a month opens a day-by-day chart for that month, a day or a heatmap square (say,
+Thursdays at 3 PM) opens those exact messages in Search, and **Go to a day** jumps straight to one
+date.
 
 ![Activity over time](docs/images/activity.png)
 
