@@ -15,26 +15,17 @@ Status: **Done** · **Next** · **Planned**
 | 4 | **Contact summary** | `contacts.html` / `contacts.csv`: counts, first/last, busiest year, who starts conversations (8-hour gap), median reply times within 24 hours, group-chat messages. |
 | 5 | **Haven't talked in a while** | `quiet.html`: longest silence first, measured to the latest backup, filterable by silence length and message count. |
 | 6 | **Activity over time** | `activity.html` / `activity.csv`: monthly stacked bars (sent/received), weekday-by-hour heatmap, yearly table; everyone, people, automated, or one conversation. |
+| 7 | **Link library** | `links.html` / `links.csv`: every link with website, sender and message; top websites as one-click filters. |
+| 8 | **Attachment index** | `attachments.html` / `attachments.csv`: every attachment, type, saved vs. iCloud-only, optional thumbnails. |
 | 9 | **Automated vs. personal** | Short codes, sender IDs, toll-free and carrier numbers, and unknown email senders are separated from people. Overrides go in `conversation_categories.csv`. |
 | – | **Export history** | `history.html` / `history.csv`: every run with links to its folder and what's new; kept in `archive.db` so cleaned-up runs stay listed. |
+| 10 | **Possible spam** | `spam.html` / `spam.csv`: unknown 1:1 senders never answered, scored (email/international +2, link +1, one-off +1, deleted +1). |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned
 
-### Content
-
-**7. Link library.** Every shared link (link previews), grouped by website and conversation.
-
-**8. Attachment index.** Every photo, video and file with its date, sender and conversation,
-including the ones that are only in iCloud, so they can be matched to iCloud for Windows.
-
-**10. Possible spam.** Random email senders, unexpected international numbers and other one-off
-unknown contacts, gathered on one page.
-
-## Suggested order
-
-**Next:** 8 (attachment index), then 7 (link library) and 10 (possible spam).
+All ten original roadmap items are done. New ideas go below; promote one to **Next** when agreed.
 
 ## Ideas noted along the way
 

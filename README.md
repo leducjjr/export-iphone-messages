@@ -85,6 +85,29 @@ table. Hover for numbers, and pick one conversation to see just that person or g
 
 ![Activity over time](docs/images/activity.png)
 
+### Report: attachments
+
+Every photo, video, voice message and file, with its date, conversation and sender. Filter by
+type, by saved vs. iCloud-only, or by name, and tick **Thumbnails** to preview photos. iCloud-only
+items keep their name and date so they can be matched to iCloud for Windows.
+
+![Attachments](docs/images/attachments.png)
+
+### Report: link library
+
+Every web link found in your messages, newest first, with the most-shared websites as one-click
+filters. Links open in a new tab; dates open the message.
+
+![Link library](docs/images/links.png)
+
+### Report: possible spam
+
+One-on-one senders who aren't in your contacts and whom you never answered, scored by how
+junk-like they look (email or international sender, a link, one-off, deleted). Verification codes
+and named sender IDs are left out. Includes how to block or report on the iPhone.
+
+![Possible spam](docs/images/spam.png)
+
 ### Export history
 
 Every run, newest first: when it ran, which backup it read, how many messages were new, number
@@ -124,6 +147,9 @@ with a **"no longer on phone"** label and the date it was last seen.
 | `search.html` | Offline search across every message in the archive. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message. |
 | `conversations/*.html` | One transcript per conversation, laid out like the Messages app, with photos, video and voice messages inline, plus reactions, replies, edits and effects. Each message shows which phone number was used, and a divider marks where a contact switched numbers. |
 | `attachments/<conversation>/` | Photos, videos and files, stored **once** and renamed `YYYY-MM-DD_HHMMSS_<original name>`. A file is kept even if the phone later offloads it to iCloud. |
+| `attachments.html` / `attachments.csv` | **Attachments**: every photo, video, voice message and file with date, conversation, sender, type, and whether the file is saved in the archive or only in iCloud. |
+| `links.html` / `links.csv` | **Link library**: every web link in your messages, with website, sender and the message it came in. |
+| `spam.html` / `spam.csv` | **Possible spam**: unknown one-on-one senders you never answered, with a score and the reasons. |
 | `history.html` / `history.csv` | **Export history**: every run with its backup date, new messages, number changes, messages gone from the phone, warnings, and links to its folder and what's-new report. The log is kept in `archive.db`, so runs stay listed after their folder is cleaned up. |
 | `numbers.html` / `numbers.csv` | **Number history**: every number or email each saved contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card (`shared_numbers.csv`). |
 | `contacts.html` / `contacts.csv` | **Contact summary**: per contact you've texted one-on-one: messages sent and received, first and last, busiest year, share of conversations you started, typical reply time (yours and theirs), and messages they sent in group chats. |

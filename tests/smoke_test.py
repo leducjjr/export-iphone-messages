@@ -124,13 +124,13 @@ def main():
     check("class='newtag'>NEW" in alex_page, "new messages tagged in transcript")
 
     arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
-    check(len(arch) == 26, f"archive keeps all 26 messages ever seen (got {len(arch)})")
+    check(len(arch) == 27, f"archive keeps all 27 messages ever seen (got {len(arch)})")
     check(arch["g23"]["on_phone"] == "no" and arch["g23"]["removed_from_phone_by"],
           "message deleted on the phone is kept and marked")
     check(arch["g30"]["first_seen_export"] == second.name.replace("Messages_", ""), "first_seen_export recorded")
     fam = next(c for c in read_csv(archive / "conversations.csv") if c["conversation"] == "Family")
     check("no longer on phone" in (archive / fam["file"]).read_text(encoding="utf-8"), "removed label in transcript")
-    check(len(read_csv(second / "messages.csv")) == 25, "daily messages.csv holds only what is on the phone now")
+    check(len(read_csv(second / "messages.csv")) == 26, "daily messages.csv holds only what is on the phone now")
     check(fam["not_on_phone"] == "1", "conversation counts messages no longer on the phone")
     check("gg23" in (archive / "search_data.js").read_text(encoding="utf-8"), "removed message still searchable")
 
@@ -172,13 +172,34 @@ def main():
     check(f"../{second.name}/whats_new.html" in hpage and f"../{first.name}/index.html" in hpage,
           "history links to each run's folder and what's new")
 
+    atts = read_csv(archive / "attachments.csv")
+    check(len(atts) == 2, f"attachment index lists both attachments (got {len(atts)})")
+    st = {r["file_name"]: r for r in atts}
+    check(st.get("IMG_0001.JPG", {}).get("status") == "saved in archive" and
+          (archive / st["IMG_0001.JPG"]["archive_path"]).exists(), "saved attachment linked to its archive file")
+    check(st.get("IMG_0002.HEIC", {}).get("status") == "only in iCloud", "missing attachment marked iCloud-only")
+    check(st.get("IMG_0001.JPG", {}).get("type") == "Photo", "attachment type detected")
+    links = read_csv(archive / "links.csv")
+    lk = {r["url"]: r for r in links}
+    check("https://www.example.com/cake?serves=8" in lk, "link found, trailing punctuation removed")
+    check(lk.get("https://www.example.com/cake?serves=8", {}).get("website") == "example.com", "website from link")
+    check(lk.get("https://prize.example/win", {}).get("category") == "automated", "links keep their conversation's category")
+    sp = {r["sender"]: r for r in read_csv(archive / "spam.csv")}
+    check("prize@spam.example" in sp and int(sp["prize@spam.example"]["score"]) >= 4,
+          "unknown email with a link scores high as possible spam")
+    check(not any(k in sp for k in ("55555", "ACME-ALERT", "Alex Rivera", "Jordan Park", "Family")),
+          "short codes, sender IDs, contacts and groups are not spam candidates")
+    check("+1 (936) 555-0177" in sp, "unknown never-answered number listed")
+    for page in ("attachments.html", "links.html", "spam.html"):
+        check(page in (archive / "index.html").read_text(encoding="utf-8"), f"{page} linked from the index")
+
     print("== run 3 (archive deleted -> rebuilt from earlier export folders)")
     shutil.rmtree(archive / "conversations")
     (archive / "archive.db").unlink()
     time.sleep(1.1)
     third = run(backup, exports)
     arch = {m["guid"]: m for m in read_csv(archive / "messages.csv")}
-    check(len(arch) == 26, f"rebuilt archive has all 26 messages (got {len(arch)})")
+    check(len(arch) == 27, f"rebuilt archive has all 27 messages (got {len(arch)})")
     check(arch["g23"]["on_phone"] == "no", "rebuilt archive still marks the deleted message")
     check(arch["g1"]["first_seen_export"] == first.name.replace("Messages_", ""), "rebuilt archive keeps first-seen dates")
     check(arch["g3"]["attachments"].startswith("attachments/"), "rebuilt archive keeps attachment paths")

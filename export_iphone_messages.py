@@ -424,11 +424,14 @@ table.sortable th.asc::after{content:" \\25B2";font-size:10px}table.sortable th.
 .searchbar,.filterbar{display:flex;gap:8px;align-items:center;margin:10px 0}
 .searchbar input{flex:1;font-size:16px;padding:8px 10px;border:1px solid #bbb;border-radius:8px}
 .searchbar button{font-size:15px;padding:8px 16px;border-radius:8px;border:1px solid #0a84ff;background:#0a84ff;color:#fff;cursor:pointer}
-.filterbar input[type=text],#flt{flex:1;font-size:14px;padding:6px 8px;border:1px solid #ccc;border-radius:6px}
+.filterbar input[type=text],.filterbar input:not([type]),#flt{flex:1;font-size:14px;padding:6px 8px;border:1px solid #ccc;border-radius:6px}
 .filterbar label{font-size:13px;color:#444;white-space:nowrap}
 .banner{background:#fff;border-left:4px solid #ff9f0a;padding:8px 12px;margin:10px 0;font-size:14px}
 .banner:empty{display:none}mark{background:#ffe27a;color:inherit;padding:0 1px}
-.small{font-size:12px;color:#666}.wide{overflow-x:auto}.wide td,.wide th{white-space:nowrap}
+.small{font-size:12px;color:#666}.thumb{max-width:64px;max-height:48px;border-radius:4px;vertical-align:middle;margin-right:6px}
+.chips{line-height:2}.chip{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:12px;padding:0 9px;
+font-size:12px;text-decoration:none;color:#333;margin:0 2px}.chip b{color:#0a84ff;font-weight:600}
+.filterbar select{font-size:13px;padding:5px;border:1px solid #ccc;border-radius:6px}.wide{overflow-x:auto}.wide td,.wide th{white-space:nowrap}
 .chart{background:#fff;padding:10px;border-radius:8px}.chart svg{width:100%;height:auto;display:block}
 .chart .ax{font-size:11px;fill:#666}.legend{font-size:13px;color:#444;margin:4px 0}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 5px 0 10px;vertical-align:middle}
@@ -1225,7 +1228,56 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 
 # --------------------------------------------------------------------------- reports
 REPORTS = [("history.html", "Export history"), ("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
-           ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time")]
+           ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time"),
+           ("attachments.html", "Attachments"), ("links.html", "Links"), ("spam.html", "Possible spam")]
+
+# Client-side table for large lists: filters, click-to-sort headers, first LIMIT matches shown.
+DATATABLE_JS = r"""
+window.makeTable=function(o){
+  var LIMIT=o.limit||500, sortI=o.sortI, asc=!!o.asc, tb=o.table.tBodies[0];
+  o.table.querySelectorAll('thead th').forEach(function(th,k){
+    th.addEventListener('click',function(){var i=o.cols[k].i; if(i===sortI)asc=!asc; else {sortI=i;asc=!o.cols[k].desc;}
+      o.table.querySelectorAll('thead th').forEach(function(x){x.classList.remove('asc','desc');});
+      th.classList.add(asc?'asc':'desc'); run();});});
+  function run(){
+    var hits=o.rows.filter(o.keep);
+    hits.sort(function(a,b){var x=a[sortI],y=b[sortI]; if(typeof x==='string'){x=x.toLowerCase();y=(y||'').toLowerCase();}
+      return (x<y?-1:x>y?1:0)*(asc?1:-1);});
+    tb.innerHTML=hits.slice(0,LIMIT).map(o.render).join('');
+    o.status.textContent=hits.length.toLocaleString()+' match'+(hits.length===1?'':'es')+
+      (hits.length>LIMIT?' \u2013 showing the first '+LIMIT+' (narrow the filters to see more)':'')+'.';
+    if(o.after)o.after(hits);
+  }
+  var t=null; (o.inputs||[]).forEach(function(el){el.addEventListener(el.tagName==='SELECT'||el.type==='checkbox'?'change':'input',
+    function(){clearTimeout(t);t=setTimeout(run,150);});});
+  run(); return run;
+};
+window.esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+"""
+
+URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"']+""", re.I)
+ATT_KINDS = {"Photo": {".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".dng"},
+             "Video": {".mov", ".mp4", ".m4v", ".avi", ".3gp"},
+             "Audio": {".m4a", ".caf", ".amr", ".mp3", ".wav", ".aac", ".opus"},
+             "Document": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv", ".pages",
+                          ".numbers", ".key", ".rtf", ".zip"},
+             "Contact card": {".vcf"}, "Location": {".loc.vcf"}}
+
+
+def attachment_kind(name):
+    n = (name or "").lower()
+    if n.endswith(".loc.vcf"):
+        return "Location"
+    ext = os.path.splitext(n)[1]
+    for kind, exts in ATT_KINDS.items():
+        if ext in exts:
+            return kind
+    return "Other"
+
+
+def clean_url(u):
+    u = u.rstrip(".,;:!?)]}'\"")
+    return u if u.lower().startswith("http") else "https://" + u
 
 ACTIVITY_JS = r"""
 (function(){
@@ -1592,7 +1644,168 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
             row["automated"] += v[0] + v[1]
     write_csv(site / "activity.csv", [dict(month=ym, **monthly[ym]) for ym in months])
 
+    # ---------------- 8. attachment index
+    att_rows = []
+    for m in recs:
+        for a in m.get("_atts") or []:
+            c = conv_by_name.get(m["conversation"], {})
+            att_rows.append([(m["date_local"] or "")[:16], pretty_number(m["conversation"]),
+                             "Me" if m["direction"] == "sent" else pretty_number(m["sender"]), a.get("name") or "",
+                             attachment_kind(a.get("name")), "archive" if a.get("path") else "icloud",
+                             a.get("path") or "", c.get("file", ""), anchor_of(m), c.get("category", "people"),
+                             1 if m.get("on_phone") == "no" else 0])
+    kinds = defaultdict(lambda: [0, 0])
+    for r in att_rows:
+        kinds[r[4]][0 if r[5] == "archive" else 1] += 1
+    kind_opts = "".join(f"<option value='{k}'>{k} ({v[0] + v[1]:,})</option>" for k, v in sorted(kinds.items()))
+    n_saved = sum(1 for r in att_rows if r[5] == "archive")
+    body = (f"<p>{len(att_rows):,} attachments: <b>{n_saved:,}</b> saved in the archive, "
+            f"<b>{len(att_rows) - n_saved:,}</b> only in iCloud (name and date kept, file not in any backup).</p>"
+            "<div class='filterbar'><input id='af' placeholder='Filter by file name, conversation or sender&hellip;'>"
+            f"<select id='ak'><option value=''>All types</option>{kind_opts}</select>"
+            "<select id='as'><option value=''>Saved &amp; iCloud-only</option><option value='archive'>Saved in archive"
+            "</option><option value='icloud'>Only in iCloud</option></select>"
+            "<select id='ac'><option value='people' selected>People</option><option value='automated'>Automated"
+            "</option><option value=''>Everything</option></select>"
+            "<label><input type='checkbox' id='at'> Thumbnails</label></div><p id='ast' class='small'></p>"
+            "<div class='wide'><table id='atab' class='sortable'><thead><tr><th>Date</th><th>Conversation</th><th>From</th>"
+            "<th>File</th><th>Type</th><th>Status</th></tr></thead><tbody></tbody></table></div>"
+            f"<script>window.ATT={json.dumps(att_rows, ensure_ascii=False, separators=(',', ':'))};</script>")
+    att_js = DATATABLE_JS + r"""
+(function(){var $=function(i){return document.getElementById(i);}, IMG=/\.(jpe?g|png|gif|webp|bmp)$/i;
+ makeTable({rows:ATT, table:$('atab'), status:$('ast'), sortI:0, asc:false,
+  cols:[{i:0,desc:true},{i:1},{i:2},{i:3},{i:4},{i:5}],
+  inputs:[$('af'),$('ak'),$('as'),$('ac'),$('at')],
+  keep:function(r){var q=$('af').value.toLowerCase();
+    return (!$('ak').value||r[4]===$('ak').value)&&(!$('as').value||r[5]===$('as').value)&&(!$('ac').value||r[9]===$('ac').value)&&
+      (!q||(r[3]+' '+r[1]+' '+r[2]).toLowerCase().indexOf(q)>=0);},
+  render:function(r){var file=r[6]?'<a href="'+esc(encodeURI(r[6]))+'">'+esc(r[3])+'</a>':esc(r[3]);
+    var th=($('at').checked&&r[6]&&IMG.test(r[6]))?'<img src="'+esc(encodeURI(r[6]))+'" loading="lazy" class="thumb">':'';
+    return '<tr><td class="dt"><a href="'+esc(encodeURI(r[7]))+'#'+esc(r[8])+'">'+esc(r[0])+'</a></td><td>'+esc(r[1])+
+      '</td><td>'+esc(r[2])+'</td><td>'+th+file+'</td><td>'+esc(r[4])+'</td><td>'+
+      (r[5]==='archive'?'saved':'<span class="small">only in iCloud</span>')+(r[10]?' <span class="gonetag">gone from phone</span>':'')+'</td></tr>';}});
+})();"""
+    write_file(site / "attachments.html", report_page(
+        "Attachments",
+        "Every photo, video, voice message and file sent or received. Click a file name to open it, or the date to "
+        "see it in its conversation. iCloud-only items can be matched to iCloud for Windows by date and name.",
+        body, att_js))
+    write_csv(site / "attachments.csv", [
+        {"date_local": r[0], "conversation": r[1], "from": r[2], "file_name": r[3], "type": r[4],
+         "status": "saved in archive" if r[5] == "archive" else "only in iCloud", "archive_path": r[6],
+         "category": r[9], "gone_from_phone": "yes" if r[10] else ""} for r in att_rows])
+
+    # ---------------- 7. link library
+    link_rows = []
+    for m in recs:
+        for u in URL_RE.findall(m.get("text") or ""):
+            url = clean_url(u)
+            dom = re.sub(r"^www\.", "", url.split("/")[2].split(":")[0].lower()) if url.count("/") >= 2 else ""
+            c = conv_by_name.get(m["conversation"], {})
+            link_rows.append([(m["date_local"] or "")[:16], pretty_number(m["conversation"]),
+                              "Me" if m["direction"] == "sent" else pretty_number(m["sender"]), dom, url,
+                              (m["text"] or "")[:160], c.get("file", ""), anchor_of(m), c.get("category", "people")])
+    doms = defaultdict(lambda: [0, ""])
+    for r in link_rows:
+        if r[8] == "people":
+            doms[r[3]][0] += 1
+            doms[r[3]][1] = max(doms[r[3]][1], r[0])
+    top = sorted(doms.items(), key=lambda kv: -kv[1][0])[:30]
+    body = (f"<p>{len(link_rows):,} links shared. Click a website below to see its links.</p>"
+            "<p class='chips'>" + " ".join(f"<a href='#' class='chip' data-d='{E(d)}'>{E(d)} <b>{v[0]:,}</b></a>"
+                                           for d, v in top) + "</p>"
+            "<div class='filterbar'><input id='lf' placeholder='Filter by website, address, text or conversation&hellip;'>"
+            "<select id='lc'><option value='people' selected>People</option><option value='automated'>Automated</option>"
+            "<option value=''>Everything</option></select><select id='lw'><option value=''>Sent &amp; received</option>"
+            "<option value='Me'>Sent by me</option><option value='them'>Received</option></select></div>"
+            "<p id='lst' class='small'></p><table id='ltab' class='sortable'><thead><tr><th>Date</th><th>Conversation</th>"
+            "<th>From</th><th>Website</th><th>Link and message</th></tr></thead><tbody></tbody></table>"
+            f"<script>window.LINKS={json.dumps(link_rows, ensure_ascii=False, separators=(',', ':'))};</script>")
+    link_js = DATATABLE_JS + r"""
+(function(){var $=function(i){return document.getElementById(i);};
+ var run=makeTable({rows:LINKS, table:$('ltab'), status:$('lst'), sortI:0, asc:false,
+  cols:[{i:0,desc:true},{i:1},{i:2},{i:3},{i:4}], inputs:[$('lf'),$('lc'),$('lw')],
+  keep:function(r){var q=$('lf').value.toLowerCase(), w=$('lw').value;
+    return (!$('lc').value||r[8]===$('lc').value)&&(!w||(w==='Me'?r[2]==='Me':r[2]!=='Me'))&&
+      (!q||(r[3]+' '+r[4]+' '+r[5]+' '+r[1]).toLowerCase().indexOf(q)>=0);},
+  render:function(r){return '<tr><td class="dt"><a href="'+esc(encodeURI(r[6]))+'#'+esc(r[7])+'">'+esc(r[0])+'</a></td><td>'+
+    esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td><a href="'+esc(r[4])+'" target="_blank" rel="noopener noreferrer">'+
+    esc(r[4].length>70?r[4].slice(0,70)+'…':r[4])+'</a><div class="small">'+esc(r[5])+'</div></td></tr>';}});
+ document.querySelectorAll('.chip').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+   $('lf').value=a.dataset.d; run();});});
+})();"""
+    write_file(site / "links.html", report_page(
+        "Link library",
+        "Every web link found in your messages, newest first. Links open in a new tab; dates open the message. "
+        "Be careful with links from senders you don't know.",
+        body, link_js))
+    write_csv(site / "links.csv", [{"date_local": r[0], "conversation": r[1], "from": r[2], "website": r[3], "url": r[4],
+                                    "message": r[5], "category": r[8]} for r in link_rows])
+
+    # ---------------- 10. possible spam: unknown 1:1 senders you never answered
+    spam = []
+    for c in conv_rows:
+        mem = c["_members"]
+        if len(mem) > 1 or (mem and mem[0][1]):         # group chats and saved contacts are not candidates
+            continue
+        msgs = convs[c["conversation"]]
+        if any(m["direction"] == "sent" for m in msgs):
+            continue                                      # you replied at least once
+        handle = (mem[0][0] if mem else c["conversation"])
+        kind = handle_kind(canonical_handle(handle))
+        if kind in ("shortcode", "alpha"):
+            continue                                      # businesses' short codes/sender IDs: automated, not spam
+        reasons, score = ["never replied"], 0
+        if kind == "email":
+            reasons.append("email sender"); score += 2
+        elif kind == "phone" and not canonical_handle(handle).startswith("+1"):
+            reasons.append("international number"); score += 2
+        elif kind == "tollfree":
+            reasons.append("toll-free number")
+        elif kind == "carrier":
+            reasons.append("system number")
+        has_link = any(URL_RE.search(m.get("text") or "") for m in msgs)
+        if has_link:
+            reasons.append("contains a link"); score += 1
+        if len(msgs) <= 2:
+            reasons.append("one-off"); score += 1
+        if any(m.get("on_phone") == "no" for m in msgs):
+            reasons.append("you deleted it"); score += 1
+        last = msgs[-1]
+        spam.append({"sender": pretty_number(handle), "score": score, "why": ", ".join(reasons),
+                     "messages": len(msgs), "first": msgs[0]["date_local"][:10], "last": last["date_local"][:10],
+                     "sample": (next((m["text"] for m in msgs if m.get("text")), "") or "")[:160],
+                     "category": c["category"], "_file": c["file"], "_guid": anchor_of(last)})
+    spam.sort(key=lambda r: r["last"], reverse=True)       # newest first within each score
+    spam.sort(key=lambda r: -r["score"])
+    h = ["<div class='filterbar'><input id='flt' placeholder='Filter by number, email or text&hellip;'> <label>Show "
+         "<select id='sm'><option value='0'>all unknown senders</option><option value='1'>score 1+</option>"
+         "<option value='2' selected>score 2+</option><option value='3'>score 3+</option></select></label></div>"
+         "<p class='small'><span id='sc'></span> shown.</p>",
+         "<table class='sortable' id='spam'><thead><tr><th>Sender</th><th class='n'>Score</th><th>Why</th>"
+         "<th class='n'>Messages</th><th>Last</th><th>What they sent</th></tr></thead><tbody>"]
+    for r in spam:
+        h.append(f"<tr data-score='{r['score']}'><td><a href='{E(r['_file'])}#{E(r['_guid'])}'>{E(r['sender'])}</a></td>"
+                 f"<td class='n'>{r['score']}</td><td class='small'>{E(r['why'])}</td><td class='n'>{r['messages']}</td>"
+                 f"<td class='dt'>{r['last']}</td><td class='small'>{E(r['sample'])}</td></tr>")
+    h.append("</tbody></table><p class='small'>To stop a sender on the iPhone: open the conversation, tap the name or "
+             "number at the top, then <b>Block Caller</b>, or use <b>Report Junk</b> below an unknown sender&rsquo;s message. "
+             "Settings &rarr; Apps &rarr; Messages &rarr; <b>Filter Unknown Senders</b> moves them to a separate list.</p>")
+    spam_js = """
+(function(){var s=document.getElementById('sm'),f=document.getElementById('flt'),c=document.getElementById('sc');
+ function go(){var min=+s.value,n=0;document.querySelectorAll('#spam tbody tr').forEach(function(r){
+   if(r.style.display==='none')return; if(+r.dataset.score<min)r.style.display='none'; else n++;});c.textContent=n;}
+ s.addEventListener('change',function(){f.dispatchEvent(new Event('input'));go();});f.addEventListener('input',go);go();})();"""
+    write_file(site / "spam.html", report_page(
+        "Possible spam",
+        "One-on-one senders who aren't in your contacts and whom you never answered. Short codes and named sender IDs "
+        "(verification codes, alerts) are left out. <b>Score</b>: +2 email or international sender, +1 contains a link, "
+        "+1 sent only once or twice, +1 you deleted it. Higher is more likely junk; check before acting.",
+        "".join(h), spam_js))
+    write_csv(site / "spam.csv", spam)
+
     return {"number_history_contacts": len(by_contact), "contacts_with_several_numbers": n_multi,
+            "attachments": len(att_rows), "links": len(link_rows), "possible_spam": sum(r["score"] >= 2 for r in spam),
             "shared_numbers": len(shared), "contact_summary_rows": len(people)}
 
 

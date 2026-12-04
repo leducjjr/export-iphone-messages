@@ -99,6 +99,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    `archive.db`; `backfill_runs` adds folders it doesn't know (runs **before** cleanup so nothing is
    missed; a folder without `export_summary.json` is logged as incomplete); `build_history_page`
    writes `history.html/.csv` after the summary is written.
+   **Large lists** (`attachments.html`, `links.html`) embed their rows as JSON and render with the
+   shared `DATATABLE_JS` (`makeTable`: filters, sortable headers, first 500 matches), like search.
+   `spam.html` candidates = 1:1, not a saved contact, never replied, not a short code or sender ID;
+   score +2 email/international, +1 link, +1 one-off (≤2 messages), +1 deleted from the phone.
    Reports are listed in `REPORTS` (nav on every report page and the index).
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
@@ -167,8 +171,8 @@ is public.
 ## Roadmap
 
 The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
-and keep it current: move items to **Done** when they ship. Agreed next item: **8. Attachment
-index**.
+and keep it current: move items to **Done** when they ship. All ten original
+roadmap items are done; check the "Ideas noted along the way" list with the owner before picking new work.
 
 New reports should be separate HTML pages linked from `index.html`, with sortable and filterable
 tables, plus a CSV when the data is tabular.

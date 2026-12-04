@@ -116,8 +116,9 @@ MESSAGES = [
     M(16, 11, "Sale today only", ns(2025, 5, 2, 8), handle=11, service="SMS"),
     M(17, 12, "Appointment confirmed", ns(2025, 5, 3, 8), handle=12, service="SMS"),
     M(18, 13, "Carrier notice", ns(2025, 5, 4, 8), handle=13, service="SMS"),
-    M(19, 14, "You won a prize", ns(2025, 5, 5, 8), handle=14),
+    M(19, 14, "You won a prize! Claim it at https://prize.example/win.", ns(2025, 5, 5, 8), handle=14),
     M(24, 15, "Alarm armed", ns(2025, 5, 6, 8), handle=15, service="SMS"),
+    M(25, 3, "Recipe for the cake: https://www.example.com/cake?serves=8.", ns(2024, 6, 4, 9), handle=3),
     M(20, 20, "Long name chat one", ns(2025, 6, 1, 8), handle=1, service="SMS"),
     M(21, 21, "Long name chat two", ns(2025, 6, 1, 9), handle=1, service="SMS"),
     M(22, 3, None, INT64_MIN, from_me=1, service="SMS"),                               # empty stub row: skipped
@@ -171,7 +172,9 @@ DEMO_TEXT = {1: "Hi! It's Alex", 2: "Great to hear from you! How's the new job?"
 
 DEMO_LINES = ["On my way", "Sounds good!", "Can you call me later?", "Ha, that's great", "Did you see the game?",
               "Running late, 10 min", "Thanks!", "What time works?", "Grabbing coffee, want one?", "See you soon",
-              "Happy Friday!", "Love it", "Let me check and get back to you", "Yes!", "Good morning"]
+              "Happy Friday!", "Love it", "Let me check and get back to you", "Yes!", "Good morning",
+              "Look at this https://news.example.com/local/park-reopens", "Recipe: https://recipes.example.org/lemon-cake",
+              "Here's the place https://maps.example.net/?q=coffee", "Tickets https://tickets.example.com/show/1234"]
 
 
 def demo_history():
@@ -200,7 +203,7 @@ def demo_history():
 DEMO_CONTACTS = [("Taylor", "Brooks", ["512-555-0144"]), ("Morgan", "Diaz", ["512-555-0145"]),
                  ("Casey", "Nguyen", ["512-555-0146"])]
 
-def demo_picture(w=320, h=200):
+def demo_picture(w=320, h=200, tint=0):
     """A small sunset-like gradient PNG, made with the standard library only."""
     import struct
     import zlib
@@ -208,6 +211,7 @@ def demo_picture(w=320, h=200):
     for y in range(h):
         t = y / (h - 1)
         r, g, bl = int(250 - 60 * t), int(170 - 110 * t), int(90 + 60 * t)
+        r, g, bl = [(r, g, bl), (g, bl, r), (bl, r, g)][tint % 3]
         if y > h * 0.75:
             r, g, bl = 40, 45, 60                            # horizon
         rows += b"\x00" + bytes((r, g, bl)) * w
@@ -277,11 +281,15 @@ def build(folder, state="before", demo=False):
         sms.execute(f"INSERT INTO message({cols}) VALUES({','.join('?' * len(row))})", list(row.values()))
         sms.execute("INSERT INTO chat_message_join VALUES(?,?,?)",
                     (chat, row["ROWID"], JOIN_DATE_OVERRIDE.get(row["ROWID"], row["date"])))
-    for n, (mid, (fname, mime, present)) in enumerate(ATTACHMENTS.items(), 1):
+    atts = dict(ATTACHMENTS)
+    if demo:
+        for k, mid in enumerate((1010, 1060, 1120, 1200, 1250, 1330)):
+            atts[mid] = (f"~/Library/SMS/Attachments/d{k}/0{k}/DEMO{k}/IMG_{2100 + k}.PNG", "image/png", k % 3 != 2)
+    for n, (mid, (fname, mime, present)) in enumerate(atts.items(), 1):
         sms.execute("INSERT INTO attachment VALUES(?,?,?,?,?)", (n, fname, mime, fname.rsplit("/", 1)[-1], 100))
         sms.execute("INSERT INTO message_attachment_join VALUES(?,?)", (mid, n))
         if present:
-            place("MediaDomain", fname[2:]).write_bytes(demo_picture() if demo else TINY_JPEG)
+            place("MediaDomain", fname[2:]).write_bytes(demo_picture(tint=n) if demo else TINY_JPEG)
     sms.commit()
     sms.close()
 
