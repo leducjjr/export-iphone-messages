@@ -11,6 +11,35 @@ No third-party software, no cloud service, Python standard library only.
 
 ---
 
+## Screenshots
+
+*All names, numbers and messages below are made-up demo data.*
+
+**All conversations**: search box, what's new since the last run, people listed first, with new
+messages and messages no longer on the phone counted per conversation.
+
+![All conversations](docs/images/archive-index.png)
+
+**A conversation**: photos inline, reactions, replies and edits, the phone number used for each
+message, and a divider where a contact switched numbers.
+
+![Conversation transcript](docs/images/conversation.png)
+
+**Search across every message**: filter by conversation, people or automated, sent or received,
+and dates. Click a date to jump to that message.
+
+![Search](docs/images/search.png)
+
+**What's new since the last export**: new messages, new conversations, number changes, new
+numbers, and messages that disappeared from the phone.
+
+![What's new](docs/images/whats-new.png)
+
+**Kept after deletion**: a message deleted from the phone stays in the archive, labelled with the
+date it was last seen.
+
+![Message no longer on the phone](docs/images/no-longer-on-phone.png)
+
 ## What you get
 
 Open **`exports/index.html`**. It takes you to the archive.
@@ -99,14 +128,37 @@ first screen, tick **Add python.exe to PATH** and keep the **py launcher** optio
 
 The script uses only Python's built-in libraries, so nothing else needs installing.
 
-### 3. Back up the iPhone to the PC
+### 3. Install Apple Devices
 
-1. Install **Apple Devices** from the Microsoft Store.
-2. **Connect the iPhone with a cable that carries data.** Many USB-C cables only charge. Unlock
-   the phone. If it shows "Trust This Computer?", the cable works: tap **Trust** and enter your passcode.
-3. In Apple Devices, choose **Back up all of the data on your iPhone to this computer**, leave
-   **Encrypt local backup unchecked**, and click **Back Up Now**.
-4. If you use *Messages in iCloud*, first scroll back in an old conversation on the phone so the
+**Apple Devices** is Apple's free Windows app for backing up, updating and syncing an iPhone. It
+replaced iTunes for device management on Windows.
+
+1. Open the **Microsoft Store** app (Start menu → type *Microsoft Store*).
+2. Search for **Apple Devices**. Check that the publisher is **Apple Inc.**
+3. Click **Get** (or **Install**) and wait for it to finish.
+
+Notes:
+
+- It's only offered through the Microsoft Store and needs **Windows 10 or later**. Apple's own
+  instructions: [Install the Apple Devices app on Windows](https://support.apple.com/guide/devices-windows/mchl5ded2763/windows).
+- If the installer stays on "Retrieving information from the Microsoft Store…", open the Store
+  app itself and click **Get** there, rather than using the installer downloaded from the
+  Store website.
+- If **iTunes** is also installed, use Apple Devices for backups. The script finds backups from
+  either app (iTunes keeps them in `%APPDATA%\Apple Computer\MobileSync\Backup`).
+- If your PC can't run Apple Devices, iTunes for Windows also works: the script reads its backups too.
+
+### 4. Back up the iPhone to the PC
+
+1. **Connect the iPhone with a cable that carries data** (see
+   [Troubleshooting: the PC doesn't see the iPhone](#troubleshooting-the-pc-doesnt-see-the-iphone)).
+2. **Unlock the phone.** When it asks **Trust This Computer?**, tap **Trust** and enter your passcode.
+3. Open Apple Devices and click your iPhone in the sidebar. On the **General** page:
+   - choose **Back up all of the data on your iPhone to this computer**
+   - leave **Encrypt local backup** **unchecked** (the script can't read encrypted backups)
+   - click **Back Up Now** and wait. The first backup can take a while.
+4. When it's done, **Last backup to this computer** shows today's date.
+5. If you use *Messages in iCloud*, first scroll back in an old conversation on the phone so the
    full history has downloaded.
 
 The backup goes to `%USERPROFILE%\Apple\MobileSync\Backup\<device-id>\`. The script finds it by itself.
@@ -228,6 +280,64 @@ Example Plumbing Co,automated
 `match` can be the conversation name or any phone number or email in it, in any format.
 Your `conversation_categories.csv` is ignored by git because it contains real names and numbers.
 
+## Troubleshooting: the PC doesn't see the iPhone
+
+Symptom: you plug in the phone, it charges, but Apple Devices still shows *Connect a Device* and
+the phone never asks *Trust This Computer?*
+
+### 1. The cable: charging-only vs. data cables
+
+Many USB cables, especially cheap ones and the ones bundled with chargers, power banks, earbuds and
+gadgets, only carry **power**. They have no data wires, so the phone charges but the PC never sees it.
+This is the most common cause.
+
+- **Apple's own cables carry data.** The USB-C cable that comes with USB-C iPhones (iPhone 15 and
+  later) supports charging **and** data at USB 2 speed, which is plenty for backups
+  ([Apple: Charge and connect with the USB-C connector on your iPhone](https://support.apple.com/105099)).
+  Apple's Lightning cables for older iPhones also carry data. An Apple cable that doesn't work is
+  usually damaged; try another one.
+- **Third-party cables vary.** Hints that a cable carries data:
+  - it's labelled with a data speed (*480 Mbps*, *5/10/20/40 Gbps*, *USB 3*, *SuperSpeed*) or a
+    Thunderbolt logo; a wattage alone (*60W*, *100W*) says nothing about data
+  - its USB-A end has a **blue** tongue or extra contacts (USB 3), which always carry data
+  - it's thick and well made rather than very thin
+- **The quickest test:** unlock the phone and plug it in. If *Trust This Computer?* appears, the
+  cable carries data.
+- **A USB cable tester** (about $15, LED boards that show which wires are connected) can sort a
+  drawer of cables: if the **D+ / D−** pins (A6/A7 on USB-C boards) light up, the cable carries data.
+
+### 2. The port
+
+- Plug **directly into the PC**. Avoid hubs, docks, monitor ports, keyboard ports and front-panel
+  ports. A port on the back of a desktop is most reliable.
+- Try a different port. USB 3 ports (often blue, or marked *SS*) work fine; USB 2 ports do too.
+
+### 3. The phone
+
+- **Unlock it** before plugging in, and keep it unlocked until *Trust This Computer?* appears.
+  A locked iPhone may refuse data connections.
+- If you tapped **Don't Trust** by mistake: on the iPhone, **Settings → General → Transfer or Reset
+  iPhone → Reset → Reset Location & Privacy**, then plug in again.
+
+### 4. Windows and the Apple Devices app
+
+- **Restart the PC** after installing Apple Devices. Its background service and USB driver
+  sometimes don't start until a reboot.
+- Open **Device Manager** (right-click Start) with the phone plugged in:
+  - *Apple iPhone* under **Portable Devices**, or *Apple Mobile Device USB Driver* under
+    **Universal Serial Bus devices**: Windows sees the phone. Restart Apple Devices.
+  - The same with a **yellow warning icon**: the driver didn't install. Uninstall and reinstall
+    Apple Devices from the Microsoft Store, then restart.
+  - **Nothing appears at all**, even under *Other devices*: almost always the cable or the port.
+- Update Windows (**Settings → Windows Update**) and Apple Devices (**Microsoft Store → Library →
+  Get updates**).
+
+### Backing up over Wi-Fi
+
+After one successful cable connection, you can tick **Show this iPhone when on Wi-Fi** in Apple
+Devices. The phone can then sync when it's on the same network as the PC and Apple Devices is open.
+This is handy for scheduled exports.
+
 ## Good to know
 
 - **Encrypted backups aren't supported.** Turn encryption off in Apple Devices and back up again.
@@ -248,5 +358,7 @@ Your `conversation_categories.csv` is ignored by git because it contains real na
 - `tests/smoke_test.py` builds a fake backup (`tests/make_mock_backup.py`), runs several exports
   (before and after changes on the phone, rebuilding a deleted archive, seeding from an
   early-version export folder) and checks the results. Run `python tests/smoke_test.py` before committing changes.
+- `tests/make_screenshots.py` regenerates the README screenshots from made-up demo data (needs
+  `pip install playwright` and `python -m playwright install chromium`; dev only).
 - See [`CLAUDE.md`](CLAUDE.md) for architecture, design decisions and the roadmap, and
   [`docs/sms-db-notes.md`](docs/sms-db-notes.md) for the quirks of Apple's Messages database.

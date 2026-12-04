@@ -138,6 +138,51 @@ CONTACTS = [("Alex", "Rivera", ["(281) 555-0101", "281-555-0102"]), ("Sam", "Lee
             ("Jordan", "Park", ["713-555-0199"])]
 AFTER_CONTACT_NUMBERS = {"Alex": ["+1 281 555 0103"]}
 
+# Extra made-up conversations for documentation screenshots (demo=True); test-only edge cases are left out.
+DEMO_SKIP_CHATS = {20, 21}
+DEMO_SKIP_MESSAGES = {20, 21, 22}
+DEMO_HANDLES = [(40, "+15125550144", "iMessage"), (41, "+15125550145", "iMessage"), (42, "+15125550146", "SMS")]
+DEMO_CHATS = [(40, "c40", "+15125550144", None, "iMessage", 45, [40]),
+              (41, "c41", "chat-book-club", "Book Club", "iMessage", 43, [40, 41, 42])]
+DEMO_MESSAGES = [
+    M(40, 40, "Are we still on for Saturday?", ns(2025, 9, 12, 18), handle=40),
+    M(41, 40, "Yes! 10am at the park", ns(2025, 9, 12, 18, 5), from_me=1, handle=40),
+    M(42, 40, "Perfect, I'll bring coffee", ns(2025, 9, 12, 18, 6), handle=40),
+    M(43, 40, None, ns(2025, 9, 12, 18, 7), from_me=1, associated_message_guid="p:0/g42", associated_message_type=2000),
+    M(44, 41, "Next book: The Old Lighthouse", ns(2025, 10, 2, 19), handle=41),
+    M(45, 41, "Already started it", ns(2025, 10, 2, 19, 10), handle=42, service="SMS"),
+    M(46, 41, "Same here, chapter 3 is great", ns(2025, 10, 2, 19, 12), from_me=1),
+    M(47, 41, None, ns(2025, 10, 2, 19, 13), handle=40, associated_message_guid="p:0/g46", associated_message_type=2003),
+    M(48, 40, "Happy birthday!!", ns(2026, 1, 9, 8), from_me=1, handle=40,
+      expressive_send_style_id="com.apple.messages.effect.CKHappyBirthdayEffect"),
+]
+# Friendlier wording for screenshots; the same rows still exercise the same code paths.
+DEMO_TEXT = {1: "Hi! It's Alex", 2: "Great to hear from you! How's the new job?", 3: "Sunset from the porch",
+             5: "Running 10 min late, sorry!", 6: "New phone, same Alex. Save this number!",
+             8: "Welcome to the family chat", 10: "Look at the cake!", 11: "Dinner at 7 on Sunday?",
+             23: "See you at the reunion", 30: "Changed numbers again, this one's for work",
+             31: "Saved it, thanks"}
+
+DEMO_CONTACTS = [("Taylor", "Brooks", ["512-555-0144"]), ("Morgan", "Diaz", ["512-555-0145"]),
+                 ("Casey", "Nguyen", ["512-555-0146"])]
+
+def demo_picture(w=320, h=200):
+    """A small sunset-like gradient PNG, made with the standard library only."""
+    import struct
+    import zlib
+    rows = b""
+    for y in range(h):
+        t = y / (h - 1)
+        r, g, bl = int(250 - 60 * t), int(170 - 110 * t), int(90 + 60 * t)
+        if y > h * 0.75:
+            r, g, bl = 40, 45, 60                            # horizon
+        rows += b"\x00" + bytes((r, g, bl)) * w
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
 # a 1x1 JPEG
 TINY_JPEG = bytes.fromhex(
     "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c"
@@ -152,7 +197,7 @@ def file_id(domain, rel):
     return hashlib.sha1(f"{domain}-{rel}".encode()).hexdigest()
 
 
-def build(folder, state="before"):
+def build(folder, state="before", demo=False):
     after = state == "after"
     root = Path(folder) / "00008000-MOCKDEVICE0001"
     root.mkdir(parents=True, exist_ok=True)
@@ -175,15 +220,25 @@ def build(folder, state="before"):
     # sms.db
     sms = sqlite3.connect(place("HomeDomain", "Library/SMS/sms.db"))
     sms.executescript(SMS_SCHEMA)
-    for h in HANDLES + (AFTER_HANDLES if after else []):
+    for h in HANDLES + (AFTER_HANDLES if after else []) + (DEMO_HANDLES if demo else []):
         sms.execute("INSERT INTO handle VALUES(?,?,?)", h)
-    for rowid, guid, ident, name, svc, style, members in CHATS + (AFTER_CHATS if after else []):
+    for rowid, guid, ident, name, svc, style, members in CHATS + (AFTER_CHATS if after else []) + (DEMO_CHATS if demo else []):
+        if demo and rowid in DEMO_SKIP_CHATS:
+            continue
         sms.execute("INSERT INTO chat VALUES(?,?,?,?,?,?)", (rowid, guid, ident, name, svc, style))
         for hid in members:
             sms.execute("INSERT INTO chat_handle_join VALUES(?,?)", (rowid, hid))
-    for chat, row in MESSAGES + (AFTER_MESSAGES if after else []):
+    for chat, row in MESSAGES + (AFTER_MESSAGES if after else []) + (DEMO_MESSAGES if demo else []):
         if after and row["ROWID"] in AFTER_DELETED:
             continue
+        if demo and row["ROWID"] in DEMO_SKIP_MESSAGES:
+            continue
+        if demo and row["ROWID"] in DEMO_TEXT:
+            row = dict(row)
+            if row.get("attributedBody"):
+                row["attributedBody"] = attributed_body(DEMO_TEXT[row["ROWID"]])
+            else:
+                row["text"] = DEMO_TEXT[row["ROWID"]] + ("\ufffc" if row.get("text") == "\ufffc" else "")
         cols = ",".join(row)
         sms.execute(f"INSERT INTO message({cols}) VALUES({','.join('?' * len(row))})", list(row.values()))
         sms.execute("INSERT INTO chat_message_join VALUES(?,?,?)",
@@ -192,7 +247,7 @@ def build(folder, state="before"):
         sms.execute("INSERT INTO attachment VALUES(?,?,?,?,?)", (n, fname, mime, fname.rsplit("/", 1)[-1], 100))
         sms.execute("INSERT INTO message_attachment_join VALUES(?,?)", (mid, n))
         if present:
-            place("MediaDomain", fname[2:]).write_bytes(TINY_JPEG)
+            place("MediaDomain", fname[2:]).write_bytes(demo_picture() if demo else TINY_JPEG)
     sms.commit()
     sms.close()
 
@@ -200,7 +255,7 @@ def build(folder, state="before"):
     ab = sqlite3.connect(place("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"))
     ab.executescript("CREATE TABLE ABPerson(ROWID INTEGER PRIMARY KEY, First, Last, Organization, Nickname);"
                      "CREATE TABLE ABMultiValue(record_id, property, value);")
-    for pid, (first, last, values) in enumerate(CONTACTS, 1):
+    for pid, (first, last, values) in enumerate(CONTACTS + (DEMO_CONTACTS if demo else []), 1):
         ab.execute("INSERT INTO ABPerson VALUES(?,?,?,NULL,NULL)", (pid, first, last))
         extra = AFTER_CONTACT_NUMBERS.get(first, []) if after else []
         for v in values + extra:
@@ -221,4 +276,4 @@ def build(folder, state="before"):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    print(build(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "before"))
+    print(build(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "before", demo="demo" in sys.argv[3:]))

@@ -143,6 +143,11 @@ rule and the override file, and every what's-new count.
 
 To look at the pages, open `tests/_work/exports/index.html`.
 
+**Screenshots** in `docs/images/` come from `tests/make_screenshots.py`, which builds the mock
+backup with `demo=True` (friendlier texts, a generated picture, extra made-up contacts, and no
+test-only edge cases). Re-run it after visible UI changes. Never use real screenshots: the repo
+is public.
+
 ## Roadmap (agreed with the owner, not built yet)
 
 1. ~~What's new since last export~~ (done)
