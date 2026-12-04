@@ -154,6 +154,8 @@ Add these after the file name in the `.bat`, or run `py export_iphone_messages.p
 
 ### Running on a schedule (Task Scheduler)
 
+**With the Task Scheduler window:**
+
 1. Open **Task Scheduler** → **Create Basic Task…**, give it a name such as *iPhone Messages export*,
    and choose **Daily** and a time.
 2. Action: **Start a program**.
@@ -162,6 +164,41 @@ Add these after the file name in the `.bat`, or run `py export_iphone_messages.p
    - *Start in*: the folder that contains the `.bat`
 3. Finish. To test it, right-click the task and choose **Run**, then check that a new
    `exports\Messages_…` folder appeared.
+
+**Or set it up with PowerShell.** Open PowerShell (no admin rights needed), change the first line to
+the folder that contains `export_iphone_messages.bat`, and paste the whole block. `$env:OneDrive` is
+your OneDrive folder; for a folder elsewhere, write the full path, such as `"C:\Tools\export_iphone_messages"`.
+
+```powershell
+$folder   = "$env:OneDrive\export_iphone_messages"   # folder containing the .bat
+if (-not (Test-Path "$folder\export_iphone_messages.bat")) { throw "export_iphone_messages.bat not found in $folder" }
+$action   = New-ScheduledTaskAction -Execute "$folder\export_iphone_messages.bat" `
+              -Argument "--scheduled" -WorkingDirectory $folder
+$trigger  = New-ScheduledTaskTrigger -Daily -At "9:00 PM"
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+              -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+Register-ScheduledTask -TaskName "iPhone Messages export" -Action $action -Trigger $trigger `
+              -Settings $settings -Description "Daily export of iPhone Messages from the local backup"
+```
+
+- `-At "9:00 PM"`: pick a time when the PC is usually on. `-StartWhenAvailable` runs a missed
+  export as soon as the PC is next on.
+- The task runs as you, while you're signed in, so a console window briefly appears when it runs.
+
+Useful commands afterwards:
+
+```powershell
+Start-ScheduledTask -TaskName "iPhone Messages export"                 # run it now, as a test
+Get-ScheduledTaskInfo -TaskName "iPhone Messages export"               # last run time and result (0 = success)
+Set-ScheduledTask -TaskName "iPhone Messages export" `
+    -Trigger (New-ScheduledTaskTrigger -Daily -At "6:00 AM")           # change the time
+Disable-ScheduledTask -TaskName "iPhone Messages export"               # pause it
+Enable-ScheduledTask  -TaskName "iPhone Messages export"               # resume it
+Unregister-ScheduledTask -TaskName "iPhone Messages export" -Confirm:$false   # remove it
+```
+
+After a test run, check that a new `exports\Messages_…` folder appeared and that
+`Get-ScheduledTaskInfo` shows `LastTaskResult : 0`.
 
 The script can't make the iPhone back up. Apple Devices has no command for that, so an export
 only contains what was in the **last backup**. Keep backups current by connecting the phone
