@@ -99,9 +99,14 @@ def main():
     check("First export" in (archive / "index.html").read_text(encoding="utf-8"), "first run says nothing to compare")
 
     print("== run 2 (after)")
+    conv_dir = archive / "conversations"
+    conv_inode = conv_dir.stat().st_ino
+    (conv_dir / "Old renamed conversation.html").write_text("stale", encoding="utf-8")
     time.sleep(1.1)   # export folders are stamped to the second
     backup = make_mock_backup.build(backups, "after")
     second = run(backup, exports)
+    check(conv_dir.stat().st_ino == conv_inode, "Archive/conversations folder is reused, never deleted (Windows locks)")
+    check(not (conv_dir / "Old renamed conversation.html").exists(), "pages for conversations that no longer exist are removed")
     summary = json.loads((second / "export_summary.json").read_text(encoding="utf-8"))["whats_new"]
     print("  whats_new:", summary)
     check(summary.get("compared_with") == first.name, "compared with the previous export")
@@ -195,6 +200,18 @@ def main():
     check(any("only-here" not in w and "not in the archive" in w for w in summ["warnings"]), "kept folder reported")
     check((exports / "Notes").exists() and (exports / "Archive").exists(), "archive and other folders untouched")
     check(fifth.exists() and third.exists(), "recent daily folders kept")
+
+    print("== retry on locked files")
+    sys.path.insert(0, str(REPO))
+    import export_iphone_messages as xm
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError("locked by OneDrive")
+        return "ok"
+    check(xm._retry(flaky, delay=0.01) == "ok" and calls["n"] == 3, "a briefly locked file is retried until it succeeds")
 
     print()
     if failures:

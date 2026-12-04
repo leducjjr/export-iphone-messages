@@ -800,6 +800,32 @@ def seed_archive(archive, root, current, archive_dir):
     return len(folders)
 
 
+def _retry(fn, attempts=8, delay=0.5):
+    """Windows: OneDrive syncing or an open Explorer/browser window can lock a file for a moment."""
+    import time
+    for i in range(attempts):
+        try:
+            return fn()
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(delay * (i + 1))
+
+
+def write_file(path, text, encoding="utf-8"):
+    path = Path(path)
+    _retry(lambda: path.write_text(text, encoding=encoding, newline=""))
+
+
+def remove_file(path):
+    """Best effort: a file we can't remove right now is simply left for the next run."""
+    try:
+        _retry(lambda: Path(path).unlink(), attempts=3)
+        return True
+    except OSError:
+        return False
+
+
 DAILY_RE = re.compile(r"^Messages_(\d{4}-\d{2}-\d{2})_\d{6}(_\d+)?$")
 
 
@@ -836,7 +862,10 @@ def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
             kept_back.append(f"{d.name} ({missing} message(s) not in the archive)")
             continue
         try:
-            shutil.rmtree(d, onerror=_rm_readonly)
+            if sys.version_info >= (3, 12):
+                _retry(lambda: shutil.rmtree(d, onexc=_rm_readonly), attempts=3)
+            else:
+                _retry(lambda: shutil.rmtree(d, onerror=_rm_readonly), attempts=3)
             deleted.append(d.name)
         except OSError as e:
             kept_back.append(f"{d.name} (could not delete: {e})")
@@ -900,7 +929,9 @@ def write_csv(path, rows, path_prefix=""):
     cols = []
     for r in rows[:1] + rows[-1:]:
         cols += [k for k in r if not k.startswith("_") and k not in cols]
-    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+    import io
+    f = io.StringIO(newline="")
+    if True:
         w = csv.DictWriter(f, fieldnames=cols or ["empty"], extrasaction="ignore")
         w.writeheader()
         for r in rows:
@@ -908,6 +939,7 @@ def write_csv(path, rows, path_prefix=""):
                 r = dict(r, attachments=" | ".join((path_prefix + a["path"]) if a["path"] else f"[not in backup] {a['name']}"
                                                    for a in r["_atts"]))
             w.writerow(r)
+    write_file(path, f.getvalue(), encoding="utf-8-sig")
 
 
 def anchor_of(m):
@@ -918,9 +950,9 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     """Write index.html, search.html, search_data.js and conversations/*.html into `site`."""
     E = html.escape
     conv_dir = site / "conversations"
-    if conv_dir.exists():
-        shutil.rmtree(conv_dir)                     # regenerated every run
-    conv_dir.mkdir(parents=True)
+    conv_dir.mkdir(parents=True, exist_ok=True)     # pages are overwritten in place; the folder is never removed
+    old_pages = {p.name.lower(): p for p in conv_dir.glob("*.html")}
+    written, problems = set(), []
 
     for c in conv_rows:
         msgs = convs[c["conversation"]]
@@ -995,7 +1027,16 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                          f"<div class='meta'>{who}{E(m['date_local'][11:16])} &middot; {E(m.get('service') or '')}"
                          f"{' &middot; ' + E(', '.join(flags)) if flags else ''}{new_tag}{gone_tag}</div></div>")
         parts.append("</body></html>")
-        (site / c["file"]).write_text("".join(parts), encoding="utf-8")
+        page = site / c["file"]
+        try:
+            write_file(page, "".join(parts))
+        except OSError as e:
+            problems.append(f"Could not update {c['file']}: {e}")
+        written.add(page.name.lower())
+
+    for name, pth in old_pages.items():             # conversations that no longer exist (e.g. renamed)
+        if name not in written and not remove_file(pth):
+            problems.append(f"Could not remove old page {pth.name} (will retry next run)")
 
     # search data + page
     conv_index = {c["conversation"]: i for i, c in enumerate(conv_rows)}
@@ -1011,13 +1052,10 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
         search_msgs.append([conv_index[r["conversation"]], (r["date_local"] or "")[:16], 1 if r["direction"] == "sent" else 0,
                             "Me" if r["direction"] == "sent" else pretty_number(r["sender"]), text, anchor_of(r),
                             1 if r.get("on_phone") == "no" else 0])
-    with open(site / "search_data.js", "w", encoding="utf-8") as f:
-        f.write("window.CONVS=")
-        json.dump(search_convs, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\nwindow.MSGS=")
-        json.dump(search_msgs, f, ensure_ascii=False, separators=(",", ":"))
-        f.write(";\n")
-    (site / "search.html").write_text(SEARCH_HTML.replace("/*CSS*/", CSS), encoding="utf-8")
+    write_file(site / "search_data.js",
+               "window.CONVS=" + json.dumps(search_convs, ensure_ascii=False, separators=(",", ":")) +
+               ";\nwindow.MSGS=" + json.dumps(search_msgs, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS))
 
     # index
     new_by_conv = defaultdict(int)
@@ -1063,7 +1101,8 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
            f"you never replied to. To move a conversation, add it to conversation_categories.csv next to the script.</p></div>"
            f"<p class='meta'>{len(auto_rows):,} automated conversation(s) hidden &ndash; tick &ldquo;Show automated&rdquo; "
            f"to see them.</p><script>{SORT_FILTER_JS}</script></body></html>"]
-    (site / "index.html").write_text("".join(idx), encoding="utf-8")
+    write_file(site / "index.html", "".join(idx))
+    return problems
 
 
 # --------------------------------------------------------------------------- export
@@ -1395,7 +1434,7 @@ def run_export(args):
 
     # ---- the archive site (index, transcripts, search) and the archive CSVs
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
-    render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp)
+    warnings.extend(render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp))
     write_csv(archive_dir / "conversations.csv", arch_rows)
     write_csv(archive_dir / "messages.csv", all_records)
 
@@ -1409,7 +1448,7 @@ def run_export(args):
         f"<li><a href='messages.csv'>messages.csv</a>, <a href='conversations.csv'>conversations.csv</a>, "
         f"<a href='handles.csv'>handles.csv</a>, <a href='whats_new.csv'>whats_new.csv</a></li>"
         f"<li><a href='export_summary.txt'>export_summary.txt</a></li></ul></body></html>", encoding="utf-8")
-    (out.parent / "index.html").write_text(
+    write_file(out.parent / "index.html", 
         "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Messages</title>"
         "<meta http-equiv='refresh' content='0; url=Archive/index.html'></head>"
         "<body><a href='Archive/index.html'>Open all messages</a></body></html>", encoding="utf-8")

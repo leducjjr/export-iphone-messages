@@ -51,7 +51,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
   (photos inside the folder, missing columns, 1708 placeholder rows).
 - Cleanup must never delete the `Archive` folder, the current run's folder, or anything not named
   like a daily folder. Every safeguard has a smoke-test check.
-- `Archive/conversations/` is deleted and regenerated every run. Never store anything else there.
+- `Archive/conversations/` pages are overwritten every run and pages for conversations that no
+  longer exist are removed. **Never `rmtree` a folder inside the archive**: on Windows, OneDrive
+  or an open Explorer or browser window locks it (WinError 5). All archive writes go through
+  `write_file` and `remove_file`, which retry briefly on `PermissionError`.
 - Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
   feature added, and extend the mock backup if needed.
