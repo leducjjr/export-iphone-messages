@@ -148,20 +148,11 @@ backup with `demo=True` (friendlier texts, a generated picture, extra made-up co
 test-only edge cases). Re-run it after visible UI changes. Never use real screenshots: the repo
 is public.
 
-## Roadmap (agreed with the owner, not built yet)
+## Roadmap
 
-1. ~~What's new since last export~~ (done)
-2. ~~Search page~~ (done)
-3. Contact number history: every contact, each number used, first and last date, and numbers shared by contacts.
-4. Contact summary: sent and received per person, first and last contact, busiest year, who starts
-   conversations, typical reply times.
-5. "Haven't talked in a while": people you used to text often, by time since the last message.
-6. Activity over time: messages per month, and an hour-of-day by weekday heatmap.
-7. Link library: shared links grouped by website and conversation.
-8. Attachment index: every attachment with date, sender and conversation, including the ones
-   missing from the backup.
-9. ~~Automated vs. personal~~ (done)
-10. Possible spam: unknown one-off senders, foreign numbers, random email senders.
+The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
+and keep it current: move items to **Done** when they ship. Agreed next item: **3. Contact number
+history**.
 
 New reports should be separate HTML pages linked from `index.html`, with sortable and filterable
 tables, plus a CSV when the data is tabular.

@@ -354,6 +354,8 @@ This is handy for scheduled exports.
 
 ## Development
 
+What's planned next: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 - `export_iphone_messages.py` is a single file using only the standard library.
 - `tests/smoke_test.py` builds a fake backup (`tests/make_mock_backup.py`), runs several exports
   (before and after changes on the phone, rebuilding a deleted archive, seeding from an
