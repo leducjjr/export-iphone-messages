@@ -78,6 +78,7 @@ def main():
         shot((arch / "attachments.html").as_uri(), "attachments.png", 620,
              before=lambda: pg.wait_for_timeout(800))
         shot((arch / "links.html").as_uri(), "links.png", 560)
+        shot((arch / "edits.html").as_uri(), "edits.png", 330)
         shot((arch / "spam.html").as_uri(), "spam.png", 360)
         b.close()
 

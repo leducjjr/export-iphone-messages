@@ -104,6 +104,16 @@ filters. Links open in a new tab; dates open the message.
 
 ![Link library](docs/images/links.png)
 
+### Report: edited messages
+
+Every message that was edited after sending (iOS 16 and later), with the original wording, any
+versions in between, and the text as it reads now. Filter by text, by people or automated, and by
+who edited it. In the conversation itself, an edited message has an **Edited N times: show earlier
+text** link that opens the history in place. Also saved as `edits.csv`, and every message in
+`messages.csv` has an `earlier_text` column.
+
+![Edited messages](docs/images/edits.png)
+
 ### Report: possible spam
 
 One-on-one senders who aren't in your contacts and whom you never answered, scored by how
@@ -305,6 +315,10 @@ press, so `--scheduled` isn't needed.
 Double-click **`export_iphone_messages.bat`**. It finds the newest backup and writes to
 `.\exports\` next to the script. When it finishes, open **`exports\index.html`**.
 
+When you double-click it, the window stays open for up to 2 minutes so you can read the summary
+(press any key to close it sooner). Typed in an open Command Prompt window, it returns straight
+away. Scheduled runs never wait (see [Running on a schedule](#running-on-a-schedule-task-scheduler)).
+
 Each run updates the archive and adds a new small folder. Apple Devices keeps only **one**
 backup per device and overwrites it each time, so the archive is the only place that keeps
 messages that have since been deleted from the phone. **Never delete the `Archive` folder.**
@@ -339,7 +353,7 @@ Add these after the file name in the `.bat` (or `.sh`), or run `py export_iphone
 | `--no-compare` | Skip the what's-new comparison with the previous export. |
 | `--keep-days N` | Delete daily folders older than N days (default 30; `0` = keep all). |
 | `--categories PATH` | Category overrides file. Default: `conversation_categories.csv` next to the script. |
-| `--scheduled` | No "Press any key" at the end. Use this from Task Scheduler. |
+| `--scheduled` | Never wait at the end, even when the window is visible. Use this from Task Scheduler. |
 | `--list-backups` | List the backups found and exit. |
 
 ### HEIC photo previews
@@ -511,6 +525,12 @@ This is handy for scheduled exports.
   messages database (`raw/`), so old daily folders are cleaned up after 30 days (see above).
 - **Privacy:** exports contain your private messages. Keep them out of this repository
   (`exports/` is git-ignored) and be careful where they sync.
+
+## Acknowledgements
+
+- [imessage-exporter](https://github.com/ReagentX/imessage-exporter) by ReagentX documents how
+  iOS stores edit history in `message_summary_info`. This project's edited-messages feature is based
+  on that format description (no code was copied).
 
 ## Development
 

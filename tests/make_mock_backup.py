@@ -47,7 +47,7 @@ CREATE TABLE message(ROWID INTEGER PRIMARY KEY, guid TEXT, text TEXT, attributed
   handle_id INTEGER, service TEXT, subject TEXT, item_type INTEGER, group_title TEXT, group_action_type INTEGER,
   other_handle INTEGER, associated_message_guid TEXT, associated_message_type INTEGER, associated_message_emoji TEXT,
   thread_originator_guid TEXT, expressive_send_style_id TEXT, balloon_bundle_id TEXT, is_audio_message INTEGER,
-  cache_has_attachments INTEGER);
+  cache_has_attachments INTEGER, message_summary_info BLOB);
 CREATE TABLE attachment(ROWID INTEGER PRIMARY KEY, filename TEXT, mime_type TEXT, transfer_name TEXT, total_bytes INTEGER);
 CREATE TABLE message_attachment_join(message_id INTEGER, attachment_id INTEGER);
 """
@@ -88,6 +88,13 @@ AFTER_CHATS = [(6, "c6", "+12815550103", None, "iMessage", 45, [6]),
                (7, "c7", "+19365550177", None, "SMS", 45, [7])]
 
 
+def edit_history(*versions):
+    """message_summary_info plist for an edited message: (ns time, text) pairs, original first."""
+    return plistlib.dumps({"otr": {"0": {}}, "ep": [0],
+                           "ec": {"0": [{"d": t // 1_000_000_000, "t": attributed_body(x)} for t, x in versions]}},
+                          fmt=plistlib.FMT_BINARY)
+
+
 def M(rowid, chat, text, when, from_me=0, handle=0, service="iMessage", **kw):
     row = dict(ROWID=rowid, guid=f"g{rowid}", text=text, date=when, date_read=when, date_delivered=when,
                is_from_me=from_me, handle_id=handle, service=service, item_type=0, cache_has_attachments=0)
@@ -100,7 +107,9 @@ MESSAGES = [
     M(2, 1, None, ns(2024, 1, 5, 15), from_me=1, attributedBody=attributed_body("Text kept only in attributedBody")),
     M(3, 1, "￼", ns(2024, 1, 6, 9), handle=1, cache_has_attachments=1),          # photo in backup
     M(4, 1, None, ns(2024, 1, 6, 10), from_me=1, associated_message_guid="p:0/g1", associated_message_type=2000),
-    M(5, 1, "Edited message", ns(2024, 1, 7, 9), handle=1, date_edited=ns(2024, 1, 7, 9, 5)),
+    M(5, 1, "Edited message", ns(2024, 1, 7, 9), handle=1, date_edited=ns(2024, 1, 7, 9, 5),
+      message_summary_info=edit_history((ns(2024, 1, 7, 9), "Edited mesage"), (ns(2024, 1, 7, 9, 3), "Edited message, take 2"),
+                                        (ns(2024, 1, 7, 9, 5), "Edited message"))),
     M(6, 2, "New phone, same Alex", ns(2025, 3, 1, 10), handle=2),
     M(7, 2, "Got it", ns(2025, 3, 1, 11), from_me=1, handle=2, thread_originator_guid="g6"),
     M(8, 3, "Welcome to the family chat", ns(2024, 6, 1, 10), handle=3,
@@ -299,6 +308,9 @@ def build(folder, state="before", demo=False):
                 row["attributedBody"] = attributed_body(DEMO_TEXT[row["ROWID"]])
             else:
                 row["text"] = DEMO_TEXT[row["ROWID"]] + ("\ufffc" if row.get("text") == "\ufffc" else "")
+            if row.get("message_summary_info"):
+                row["message_summary_info"] = edit_history((row["date"], "Running 5 min late"),
+                                                           (row["date_edited"], DEMO_TEXT[row["ROWID"]]))
         cols = ",".join(row)
         sms.execute(f"INSERT INTO message({cols}) VALUES({','.join('?' * len(row))})", list(row.values()))
         sms.execute("INSERT INTO chat_message_join VALUES(?,?,?)",

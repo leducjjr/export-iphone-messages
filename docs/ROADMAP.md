@@ -22,6 +22,7 @@ Status: **Done** · **Next** · **Planned**
 | 10 | **Possible spam** | `spam.html` / `spam.csv`: unknown 1:1 senders never answered, scored (email/international +2, link +1, one-off +1, deleted +1). |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
 | – | **HEIC photo previews** | Windows decodes with its own codecs (no install); Mac/Linux use optional `pillow` + `pillow-heif`. Cached JPEG thumbnails (`Archive/thumbs`) on the attachments page and in transcripts. |
+| – | **Edited messages** | `edits.html` / `edits.csv`: original, in-between and current text of edited messages, decoded from `message_summary_info`; transcripts show the earlier text in place; `earlier_text` column in `messages.csv`. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned
@@ -32,5 +33,4 @@ All ten original roadmap items are done. New ideas go below; promote one to **Ne
 
 - Hide your own other numbers (for example, a second phone saved on your own contact card) from
   group member lists, as an option.
-- Decode edit history (`message_summary_info`) so edited messages can show their earlier text.
 - Quieter console output on scheduled runs when nothing has changed.

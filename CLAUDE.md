@@ -20,7 +20,8 @@ Layout under the output root (the `.bat` uses `.\exports`):
   in it is in the archive, only `Messages_YYYY-MM-DD_HHMMSS` names are touched, and age comes from
   the name, never file times.
 
-User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
+User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`. When outside
+projects or docs inform a solution, credit them in the README's **Acknowledgements** section.
 
 ## How the owner uses it
 
@@ -30,7 +31,9 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
 - Backups come from the **Apple Devices** app (Microsoft Store), which keeps one backup per device in
   `%USERPROFILE%\Apple\MobileSync\Backup\<UDID>\` and overwrites it on every backup.
 - Python is installed with winget and run with the `py` launcher.
-- Runs daily from Task Scheduler (`.bat --scheduled`: no pause at the end). The owner plans to
+- Runs daily from Task Scheduler (`.bat --scheduled`: never waits at the end). Otherwise the `.bat`
+  waits (`timeout /t 120`) only when `%CMDCMDLINE%` contains its own name (double-click or
+  PowerShell), never when typed in an open Command Prompt. The owner plans to
   share the tool with others, so README setup steps must work for non-developers.
 - Photos and videos are also synced separately with iCloud for Windows, so attachments missing from
   the backup are acceptable. They are listed by name, not treated as errors.
@@ -114,6 +117,9 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    shared `DATATABLE_JS` (`makeTable`: filters, sortable headers, first 500 matches), like search.
    `spam.html` candidates = 1:1, not a saved contact, never replied, not a short code or sender ID;
    score +2 email/international, +1 link, +1 one-off (≤2 messages), +1 deleted from the phone.
+   `edits.html/.csv`: edited messages (`_edits` = `[[local time, text], ...]` from
+   `decode_edit_history`, original first; the archive keeps `_edits` it already has). Transcripts
+   show a `<details class='eh'>` with the earlier versions.
    Reports are listed in `REPORTS` (nav on every report page and the index).
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links

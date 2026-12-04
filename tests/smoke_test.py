@@ -9,6 +9,7 @@ Exit code 0 = all checks passed.
 """
 import csv
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -65,6 +66,19 @@ def main():
     check("Loved" in by_guid["g1"]["reactions"], "tapback applied to its target")
     check(by_guid["g7"]["reply_to"].startswith("New phone"), "reply linked to original")
     check(by_guid["g5"]["edited"] == "yes", "edited flag")
+    check(re.fullmatch(r"\S+ \S+: Edited mesage \| \S+ \S+: Edited message, take 2", by_guid["g5"]["earlier_text"]),
+          "earlier text of an edited message decoded from message_summary_info")
+    edits = read_csv(archive / "edits.csv")
+    check(len(edits) == 1 and edits[0]["original_text"] == "Edited mesage" and edits[0]["edits"] == "2"
+          and edits[0]["text_now"] == "Edited message" and "take 2" in edits[0]["versions_between"],
+          "edited-messages report lists original, in-between and current text")
+    alex_page = (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
+    check("Edited 2 times" in alex_page and "Edited mesage" in alex_page, "transcript shows earlier text of an edit")
+    check("edits.html" in (archive / "index.html").read_text(encoding="utf-8"), "edited-messages report linked from the index")
+    sys.path.insert(0, str(REPO))
+    import export_iphone_messages as xe
+    check(xe.decode_edit_history(b"not a plist") == [] and xe.decode_edit_history(None) == [],
+          "an unreadable edit history is ignored, not a crash")
     check(by_guid["g8"]["effect"] == "Confetti", "message effect")
     check(by_guid["g11"]["date_local"].startswith("2024-06-02"), "placeholder date recovered from join date")
     check("g22" not in by_guid, "empty stub row skipped")

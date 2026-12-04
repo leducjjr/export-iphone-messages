@@ -196,6 +196,34 @@ def table_columns(con, table):
         return set()
 
 
+def decode_edit_history(blob):
+    """
+    message.message_summary_info is a plist. Its 'ec' key maps each message part ("0", "1", ...)
+    to a list of edit events {d: seconds since 2001, t: attributedBody typedstream}; the first event
+    is the original text and the last is the current text. Returns [(datetime, text), ...] oldest
+    first, or [] when there is no history.
+    """
+    if not blob:
+        return []
+    try:
+        info = plistlib.loads(bytes(blob))
+    except Exception:
+        return []
+    ec = info.get("ec") if isinstance(info, dict) else None
+    if not isinstance(ec, dict):
+        return []
+    events = []
+    for part in sorted(ec, key=lambda k: int(k) if str(k).isdigit() else 0):
+        for ev in ec[part] if isinstance(ec[part], list) else []:
+            if not isinstance(ev, dict):
+                continue
+            t = ev.get("t")
+            text = decode_attributed_body(t) if isinstance(t, (bytes, bytearray)) else (t if isinstance(t, str) else "")
+            d = ev.get("d")
+            events.append((apple_time(int(d)) if isinstance(d, (int, float)) else None, text or ""))
+    return events if len(events) > 1 else []
+
+
 def select_cols(wanted, available, prefix=""):
     return ", ".join(f"{prefix}{c}" if c in available else f"NULL AS {c}" for c in wanted)
 
@@ -419,7 +447,9 @@ h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-wei
 .m:target .b{box-shadow:0 0 0 3px #ff9f0a}.ev:target{background:#fff4e0}
 .meta{font-size:11px;color:#888;margin:2px 6px}.ev{text-align:center;color:#888;font-size:12px;font-style:italic;margin:8px}
 .b img,.b video{max-width:320px;max-height:320px;border-radius:10px;display:block;margin-top:4px}.b a{color:inherit}
-.rx{font-size:11px;color:#555;margin:2px 6px}.rp{font-size:11px;color:#666;border-left:3px solid #bbb;padding-left:6px;margin:2px 6px}
+.rx{font-size:11px;color:#555;margin:2px 6px}
+.eh{font-size:12px;color:#444;margin:2px 6px}.eh summary{cursor:pointer;color:#0645ad}.eh ol{margin:4px 0 4px 18px;padding:0}
+.eh li{margin:2px 0}.eh .dt{color:#777;margin-right:4px}.rp{font-size:11px;color:#666;border-left:3px solid #bbb;padding-left:6px;margin:2px 6px}
 .switch{display:flex;align-items:center;gap:12px;margin:28px 0 18px;color:#a15c00;font-size:13px}
 .switch::before,.switch::after{content:"";flex:1;border-top:4px double #e3a446}
 .switch span{background:#fff4e0;border:1px solid #e3a446;border-radius:12px;padding:4px 12px;white-space:nowrap}
@@ -768,6 +798,8 @@ class Archive:
                         a["path"] = have[a["name"]]
                 if not r.get("_chat_members") and old.get("_chat_members"):
                     r["_chat_members"] = old["_chat_members"]
+                if not r.get("_edits") and old.get("_edits"):
+                    r["_edits"], r["earlier_text"] = old["_edits"], old.get("earlier_text", "")
                 self.db.execute("UPDATE messages SET data=?, last_seen=?, on_phone=1, removed_on=NULL WHERE guid=?",
                                 (json.dumps(r, ensure_ascii=False), stamp, g))
                 updated += 1
@@ -1161,6 +1193,13 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                     who = f"<span title='{E(num)}'>{E(pretty_number(m['sender']))}</span> &middot; "
             reply = f"<div class='rp'>↩ {E(m['reply_to'])}</div>" if m.get("reply_to") else ""
             rx = f"<div class='rx'>{E(m['reactions'])}</div>" if m.get("reactions") else ""
+            if m.get("_edits"):
+                n_ed = len(m["_edits"]) - 1
+                rx = (f"<details class='eh'><summary>Edited {n_ed} time{'s' if n_ed != 1 else ''}: show earlier "
+                      f"text</summary><ol>" + "".join(
+                          f"<li><span class='dt'>{E(d)}</span> {E(x) or '<i>(empty)</i>'}"
+                          f"{' <b>(original)</b>' if i == 0 else ''}</li>" for i, (d, x) in enumerate(m["_edits"][:-1]))
+                      + "</ol></details>") + rx
             parts.append(f"<div class='m {m['direction']} {E(m.get('service') or '')}{' gone' if gone else ''}' "
                          f"id='{anchor}'>{reply}<div class='b'>{body}</div>{rx}"
                          f"<div class='meta'>{who}{E(m['date_local'][11:16])} &middot; {E(m.get('service') or '')}"
@@ -1248,7 +1287,8 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
 # --------------------------------------------------------------------------- reports
 REPORTS = [("history.html", "Export history"), ("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
            ("quiet.html", "Haven&rsquo;t talked in a while"), ("activity.html", "Activity over time"),
-           ("attachments.html", "Attachments"), ("links.html", "Links"), ("spam.html", "Possible spam")]
+           ("attachments.html", "Attachments"), ("links.html", "Links"), ("edits.html", "Edited messages"),
+           ("spam.html", "Possible spam")]
 
 # Client-side table for large lists: filters, click-to-sort headers, first LIMIT matches shown.
 DATATABLE_JS = r"""
@@ -1985,6 +2025,50 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
     write_csv(site / "links.csv", [{"date_local": r[0], "conversation": r[1], "from": r[2], "website": r[3], "url": r[4],
                                     "message": r[5], "category": r[8]} for r in link_rows])
 
+    # ---------------- edited messages: original and current text side by side
+    edit_rows = []
+    for m in recs:
+        ed = m.get("_edits") or []
+        if len(ed) < 2:
+            continue
+        c = conv_by_name.get(m["conversation"], {})
+        edit_rows.append([(m["date_local"] or "")[:16], pretty_number(m["conversation"]),
+                          "Me" if m["direction"] == "sent" else pretty_number(m["sender"]), len(ed) - 1,
+                          ed[0][1], m.get("text") or ed[-1][1], [list(e) for e in ed[1:-1]],
+                          c.get("file", ""), anchor_of(m), c.get("category", "people"), ed[-1][0]])
+    n_flag = sum(1 for m in recs if m.get("edited") == "yes")
+    body = (f"<p>{len(edit_rows):,} edited message{'s' if len(edit_rows) != 1 else ''} with earlier text"
+            + (f" ({n_flag - len(edit_rows):,} more are marked edited, but the phone kept no earlier text for them)"
+               if n_flag > len(edit_rows) else "") + ".</p>"
+            "<div class='filterbar'><input id='ef' placeholder='Filter by text or conversation&hellip;'>"
+            "<select id='ec'><option value='people' selected>People</option><option value='automated'>Automated</option>"
+            "<option value=''>Everything</option></select><select id='ew'><option value=''>Sent &amp; received</option>"
+            "<option value='Me'>Edited by me</option><option value='them'>Edited by others</option></select></div>"
+            "<p id='est' class='small'></p><table id='etab' class='sortable'><thead><tr><th>Sent</th><th>Conversation</th>"
+            "<th>From</th><th class='n'>Edits</th><th>Original text</th><th>Text now</th></tr></thead><tbody></tbody></table>"
+            f"<script>window.EDITS={json.dumps(edit_rows, ensure_ascii=False, separators=(',', ':'))};</script>")
+    edit_js = DATATABLE_JS + r"""
+(function(){var $=function(i){return document.getElementById(i);};
+ makeTable({rows:EDITS, table:$('etab'), status:$('est'), sortI:0, asc:false,
+  cols:[{i:0,desc:true},{i:1},{i:2},{i:3,desc:true},{i:4},{i:5}], inputs:[$('ef'),$('ec'),$('ew')],
+  keep:function(r){var q=$('ef').value.toLowerCase(), w=$('ew').value;
+    return (!$('ec').value||r[9]===$('ec').value)&&(!w||(w==='Me'?r[2]==='Me':r[2]!=='Me'))&&
+      (!q||(r[1]+' '+r[4]+' '+r[5]+' '+r[6].map(function(e){return e[1];}).join(' ')).toLowerCase().indexOf(q)>=0);},
+  render:function(r){var mid=r[6].length?'<div class="small">'+r[6].map(function(e){return 'then '+esc(e[0].slice(11))+': '+esc(e[1]);})
+      .join('<br>')+'</div>':'';
+    return '<tr><td class="dt"><a href="'+esc(encodeURI(r[7]))+'#'+esc(r[8])+'">'+esc(r[0])+'</a></td><td>'+esc(r[1])+
+    '</td><td>'+esc(r[2])+'</td><td class="n">'+r[3]+'</td><td>'+esc(r[4])+mid+'</td><td>'+esc(r[5])+
+    '<div class="small">last edited '+esc(r[10])+'</div></td></tr>';}});
+})();"""
+    write_file(site / "edits.html", report_page(
+        "Edited messages",
+        "Messages that were edited after sending (iOS 16 and later), with the original wording, any versions in between, "
+        "and the text as it reads now. Click the date to see the message in its conversation.",
+        body, edit_js))
+    write_csv(site / "edits.csv", [{"sent_local": r[0], "conversation": r[1], "from": r[2], "edits": r[3],
+                                    "original_text": r[4], "versions_between": " | ".join(f"{d}: {x}" for d, x in r[6]),
+                                    "text_now": r[5], "last_edited_local": r[10], "category": r[9]} for r in edit_rows])
+
     # ---------------- 10. possible spam: unknown 1:1 senders you never answered
     spam = []
     for c in conv_rows:
@@ -2048,7 +2132,7 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
     write_csv(site / "spam.csv", spam)
 
     return {"number_history_contacts": len(by_contact), "contacts_with_several_numbers": n_multi,
-            "attachments": len(att_rows), "links": len(link_rows), "possible_spam": sum(r["score"] >= 2 for r in spam),
+            "attachments": len(att_rows), "links": len(link_rows), "edited_messages": len(edit_rows), "possible_spam": sum(r["score"] >= 2 for r in spam),
             "shared_numbers": len(shared), "contact_summary_rows": len(people)}
 
 
@@ -2067,7 +2151,7 @@ MESSAGE_FIELDS = [
     "item_type", "group_title", "group_action_type", "other_handle",
     "associated_message_guid", "associated_message_type", "associated_message_emoji",
     "thread_originator_guid", "expressive_send_style_id", "balloon_bundle_id",
-    "is_audio_message", "cache_has_attachments",
+    "is_audio_message", "cache_has_attachments", "message_summary_info",
 ]
 
 
@@ -2305,6 +2389,7 @@ def run_export(args):
             elif not ph and r["handle_id"]:
                 peer = handle_label(r["handle_id"])[1]
         chat_members = [list(handle_label(h)) for h in participants.get(cid, [])] if cid else []
+        edits = decode_edit_history(r["message_summary_info"]) if r["date_edited"] else []
         records.append({
             "message_id": r["ROWID"],
             "date_local": fmt_local(t),
@@ -2327,6 +2412,8 @@ def run_export(args):
             "reply_to": "",
             "_reply_guid": r["thread_originator_guid"],
             "edited": "yes" if r["date_edited"] else "",
+            "earlier_text": " | ".join(f"{fmt_local(t)[:16]}: {x}" for t, x in edits[:-1]),
+            "_edits": [[fmt_local(t)[:16], x] for t, x in edits],
             "unsent": "yes" if r["date_retracted"] else "",
             "recently_deleted": "yes" if r["ROWID"] in recently_deleted else "",
             "read_at_local": fmt_local(apple_time(r["date_read"])),

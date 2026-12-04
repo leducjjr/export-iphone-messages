@@ -48,7 +48,11 @@ version, so the exporter checks which columns exist (`PRAGMA table_info`) before
   `associated_message_guid`, written as `p:0/<guid>` or `bp:<guid>`.
 - **Replies**: `thread_originator_guid` = guid of the message being replied to.
 - **Edits and unsends**: `date_edited`, `date_retracted` (iOS 16+). Edit history is in
-  `message_summary_info` (a plist), which isn't decoded yet.
+  `message_summary_info`, a binary plist. Its `ec` key maps each message part (`"0"`, `"1"`, ...)
+  to a list of edit events `{d: seconds since 2001, t: attributedBody typedstream}`. The first
+  event is the original text and the last is the current text. `rp` lists unsent parts (their
+  text isn't kept). Decoded by `decode_edit_history`. (Format as documented by [imessage-exporter](https://github.com/ReagentX/imessage-exporter),
+  `imessage-database/src/message_types/edited.rs`.)
 - **Group events**: `item_type` 1 = member added or removed (`group_action_type` 0 or 1,
   `other_handle`), 2 = renamed (`group_title`), 3 = left or photo changed.
 - **App messages**: `balloon_bundle_id`, for example `com.apple.messages.URLBalloonProvider`
