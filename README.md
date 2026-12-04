@@ -16,7 +16,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 **Browse and search**
 - [All conversations](#all-conversations): one start page, people first, sortable and filterable
 - [Conversation transcripts](#conversation-transcripts) with photos, reactions, replies, effects and number changes
-- [Search across every message](#search-across-every-message): words, dates, conversation, sent or received; photo previews; save results as CSV
+- [Search across every message](#search-across-every-message): whole words, wildcards or regular expressions (with a help page), dates, conversation; photo previews; save results as CSV
 - [People vs. automated](#people-vs-automated): verification codes, alerts and businesses kept apart
 
 **Keep everything**
@@ -75,13 +75,17 @@ Offline search with filters for conversation, people or automated, sent or recei
 Click a date to jump to that message. Words match **whole words** by default, so "cat" finds
 "cat" and "cat's" but not "location". Use `*` for any letters (`cat*` finds cats and catering) and
 `?` for one letter. Switch to **Anywhere in a word** to match parts of words, or **Regular
-expression** for patterns such as `\bcats?\b` or `\d{3}-\d{4}`. You don't need a search word: pick just a date range (and,
+expression** for patterns such as `\bcats?\b` or `\d{3}-\d{4}`. The **Search help & pattern
+examples** page, linked next to the search box, explains each mode and lists ready-made patterns
+(phone numbers, amounts, dates, emails, links) with a **Try it** link for each. You don't need a search word: pick just a date range (and,
 for example, **Received**) to list every message from those days. **Save all matches as CSV**
 downloads every match, not only the first 500 shown. Photos and link previews show as thumbnails (untick
 **Previews** to hide them). **Edited messages only** lists edited messages; their earlier versions
 are searchable, shown under each result, and included in the CSV.
 
 ![Search](docs/images/search.png)
+
+![Search help](docs/images/search-help.png)
 
 ### What's new since the last export
 

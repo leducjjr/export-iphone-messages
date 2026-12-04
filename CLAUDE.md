@@ -174,7 +174,9 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   capped at 500 rows for speed. Words are ANDed. `"quotes"` search for an exact phrase. Match mode:
   whole words (default; Unicode-aware lookarounds `(?<![\p{L}\p{N}_])`, `*`/`?` wildcards), anywhere
   in a word, or a regular expression (invalid ones show an error). Highlighting works on the raw text
-  (`ranges` → escape between matches), never by regex-replacing escaped HTML.
+  (`ranges` → escape between matches), never by regex-replacing escaped HTML. Regex mode uses flags
+  `isu` (dotAll). `search_help.html` (`search_help_page`, examples in `SEARCH_HELP_EXAMPLES`, each
+  checked to compile with `iu` and match its sample) links to `search.html?mode=re&cat=&q=…`.
 
 ## Testing
 

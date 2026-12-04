@@ -539,7 +539,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
 <div class='opts'>
   <select id='mode' title='How words are matched'><option value='word' selected>Whole words</option>
     <option value='part'>Anywhere in a word</option><option value='re'>Regular expression</option></select>
-  <span id='hint' class='small'></span>
+  <span id='hint' class='small'></span> <a class='small' href='search_help.html'>Search help &amp; pattern examples</a>
 </div>
 <div class='opts'>
   Conversation <input id='conv' list='convlist' placeholder='type to filter&hellip;' style='width:220px'><datalist id='convlist'></datalist>
@@ -567,7 +567,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   function matchers(){
     var q = $('q').value, mode = $('mode').value;
     if (!q.trim()) return {res: []};
-    if (mode === 're') { try { return {res: [new RegExp(q, 'iu')]}; } catch (e) { return {res: [], err: e.message}; } }
+    if (mode === 're') { try { return {res: [new RegExp(q, 'isu')]}; } catch (e) { return {res: [], err: e.message}; } }
     return {res: terms(q).map(function(t){
       var e = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
       if (mode === 'word') e = '(?<!' + W + ')' + e.replace(/\\\*/g, W + '*').replace(/\\\?/g, W) + '(?!' + W + ')';
@@ -575,7 +575,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
   }
   function ranges(t, res){                              // [start, end) of every match, merged
     var out = [];
-    res.forEach(function(r){ var g = new RegExp(r.source, 'giu'), x, n = 0;
+    res.forEach(function(r){ var g = new RegExp(r.source, r.flags + 'g'), x, n = 0;
       while ((x = g.exec(t)) && n++ < 200) { if (!x[0].length) { g.lastIndex++; continue; } out.push([x.index, x.index + x[0].length]); } });
     out.sort(function(a, b){ return a[0] - b[0]; });
     var m = [];
@@ -1452,6 +1452,98 @@ def anchor_of(m):
     return f"g{m['guid']}" if m.get("guid") else f"m{m.get('message_id')}"
 
 
+SEARCH_HELP_EXAMPLES = [
+    ('\\bcats?\\b', 'the word cat or cats, nothing longer', 'my cats'),
+    ('\\b(cat|dog)s?\\b', 'cat, cats, dog or dogs', 'walked the dogs'),
+    ('colou?r', 'color or colour (the u is optional)', 'favourite colour'),
+    ('gr[ae]y', 'gray or grey', 'grey car'),
+    ('\\d{3}-\\d{4}', 'phone-number endings like 555-0123', 'call 555-0123'),
+    ('\\(?\\d{3}\\)?[ .-]?\\d{3}[ .-]?\\d{4}', 'phone numbers in most formats', '(832) 555-0123'),
+    ('\\$\\d[\\d,]*(\\.\\d{2})?', 'dollar amounts', 'it was $1,622.67'),
+    ('\\b\\d{1,2}/\\d{1,2}(/\\d{2,4})?\\b', 'dates like 11/6 or 11/06/2026', 'on 11/06/2026'),
+    ('\\b\\d{1,2}(:\\d{2})? ?(am|pm)\\b', 'times like 3pm or 10:30 am', 'at 10:30 am'),
+    ('[\\w.+-]+@[\\w-]+\\.[\\w.]+', 'email addresses', 'mail me at sam@example.com'),
+    ('https?://\\S+', 'web links', 'see https://example.com/page'),
+    ('\\b\\d{6}\\b', 'six-digit numbers, such as verification codes', 'your code is 654321'),
+    ('^ok$', 'messages that are exactly “ok”', 'ok'),
+    ('^(yes|yep|yeah)\\b', 'messages that start with yes, yep or yeah', 'yeah sounds good'),
+    ('\\?$', 'messages that end with a question mark', 'are you coming?'),
+    ('\\bmeet\\b.*\\btomorrow\\b', 'meet followed later by tomorrow', "let's meet for lunch tomorrow"),
+    ('(?=.*\\bcat\\b)(?=.*\\bvet\\b)', 'messages with both cat and vet, in any order', 'the vet said the cat is fine'),
+    ('\\b\\w+ing\\b', 'words ending in -ing', 'running late'),
+    ('(.)\\1\\1', 'the same character three times in a row (soooo, !!!)', 'soooo good'),
+    ('[\\u{1F600}-\\u{1F64F}]', 'smiley-face emoji', 'thanks 😊'),
+]
+
+
+def search_help_page():
+    """search_help.html: how matching works, wildcards, and regular expressions with Try it links."""
+    E = html.escape
+
+    def tryit(q, mode="re"):
+        return f"search.html?mode={mode}&amp;cat=&amp;q={E(urllib.parse.quote(q))}"
+    words = [("cat", "the word cat, but not location or cater"), ("cat*", "cat, cats, catering, catch"),
+             ("gr?y", "gray or grey (? is exactly one letter)"), ('"pick up"', "the exact phrase pick up"),
+             ("cat vet", "messages with both words, anywhere in the message")]
+    w_rows = "".join(f"<tr><td><code>{E(q)}</code></td><td>{E(d)}</td><td><a href='{tryit(q, 'word')}'>Try it</a></td></tr>"
+                     for q, d in words)
+    blocks = [(".", "any one character"), (r"\d", "a digit 0–9"), (r"\w", "a letter, digit or _"),
+              (r"\s", "a space, tab or line break"), (r"\b", "the edge of a word"),
+              ("[abc]", "one of a, b or c"), ("[^abc]", "any character except a, b or c"), ("[0-9]", "a range of characters"),
+              ("*", "the thing before it, any number of times (even none)"), ("+", "the thing before it, once or more"),
+              ("?", "the thing before it is optional"), ("{3}", "exactly 3 times"), ("{2,4}", "2 to 4 times"),
+              ("^", "the start of the message"), ("$", "the end of the message"), ("a|b", "a or b"),
+              ("( )", "groups things, e.g. (cat|dog)s"),
+              ("\\", "makes a special character ordinary: \\. \\? \\$ \\( \\) \\[ \\+ \\*")]
+    b_rows = "".join(f"<tr><td><code>{E(k)}</code></td><td>{E(v)}</td></tr>" for k, v in blocks)
+    x_rows = "".join(f"<tr><td><code>{E(r)}</code></td><td>{E(d)}</td><td class='small'>{E(e)}</td>"
+                     f"<td><a href='{tryit(r)}'>Try it</a></td></tr>" for r, d, e in SEARCH_HELP_EXAMPLES)
+    return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search help</title><style>{CSS}
+code{{background:#eef;padding:1px 4px;border-radius:4px;font-size:13px}}h2{{margin-top:26px}}</style></head><body>
+<p><a href='index.html'>&larr; All conversations</a> &nbsp;|&nbsp; <a href='search.html'>Search</a></p>
+<h1>Search help &amp; pattern examples</h1>
+<p>The <a href='search.html'>Search</a> page has three ways to match what you type. Pick one in the box under the
+search field. Searches are never case-sensitive, and the earlier text of edited messages is searched too.
+<b>Try it</b> runs the example on your own messages.</p>
+
+<h2>Whole words (the usual choice)</h2>
+<p>Each word must appear as a whole word somewhere in the message, in any order. Two wildcards help:
+<code>*</code> stands for any number of letters and <code>?</code> for exactly one. Put words in
+&ldquo;quotes&rdquo; to find them next to each other.</p>
+<table class='sortable'><thead><tr><th>Type</th><th>Finds</th><th></th></tr></thead><tbody>{w_rows}</tbody></table>
+
+<h2>Anywhere in a word</h2>
+<p>Like whole words, but also matches inside longer words: <code>cat</code> finds location, cater and
+communication. Handy for word stems and partial numbers, e.g. <code>0123</code> finds any number ending in 0123.</p>
+
+<h2>Regular expressions (patterns)</h2>
+<p>A regular expression is a small pattern language for text: phone numbers, amounts, dates, &ldquo;this or
+that&rdquo;, &ldquo;starts with&rdquo;. The whole search box is one pattern, and spaces count as spaces. If the
+pattern has a mistake, the page says so instead of showing results.</p>
+
+<h2>Building blocks</h2>
+<table class='sortable'><thead><tr><th>Write</th><th>Means</th></tr></thead><tbody>{b_rows}</tbody></table>
+
+<h2>Examples</h2>
+<div class='filterbar'><input id='flt' placeholder='Filter examples, e.g. phone, date, email&hellip;'></div>
+<table class='sortable'><thead><tr><th>Pattern</th><th>Finds</th><th>For example</th><th></th></tr></thead>
+<tbody>{x_rows}</tbody></table>
+
+<h2>Tips</h2>
+<ul>
+<li>Start simple and add one piece at a time; the match count updates as you type.</li>
+<li>To find a character that has a special meaning, such as <code>.</code> <code>?</code> <code>$</code>
+<code>(</code>, put a backslash before it: <code>\\$5</code> finds &ldquo;$5&rdquo;.</li>
+<li><code>.</code> also matches line breaks, so <code>meet.*tomorrow</code> works across lines of the same message.</li>
+<li><code>^</code> and <code>$</code> mean the start and end of the whole message.</li>
+<li>Combine a pattern with the other filters (conversation, dates, sent or received) to narrow it down.</li>
+<li>Search uses JavaScript regular expressions. The full reference is on
+<a href='https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions/Cheatsheet'
+target='_blank' rel='noopener noreferrer'>MDN&rsquo;s regular expression cheat sheet</a>.</li>
+</ul>
+<script>{SORT_FILTER_JS}</script></body></html>"""
+
+
 def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     """Write index.html, search.html, search_data.js and conversations/*.html into `site`."""
     E = html.escape
@@ -1584,6 +1676,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                "window.CONVS=" + json.dumps(search_convs, ensure_ascii=False, separators=(",", ":")) +
                ";\nwindow.MSGS=" + json.dumps(search_msgs, ensure_ascii=False, separators=(",", ":")) + ";\n")
     write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS))
+    write_file(site / "search_help.html", search_help_page())
 
     # index
     new_by_conv = defaultdict(int)
