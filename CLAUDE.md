@@ -140,6 +140,11 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    **Transcript date panel**: `timeline_panel(msgs)` adds a right-hand `aside.tl` (years → months with
    counts, links to `#dYYYY-MM-DD` day headings, Go to a day, Oldest/Newest) to conversations with at
    least `TIMELINE_MIN` (150) messages over 2+ months; `TIMELINE_JS` highlights the month in view.
+   **Sticky date**: each day is an empty `div.day#dYYYY-MM-DD` (the jump target) followed by
+   `div.dh` (`day_label`: "Sat 2024-02-10", English weekday) with `position:sticky`. Keep them
+   separate: a stuck element reports its stuck position, so jumping back to it would do nothing.
+   The label has no border or shadow because the stuck labels stack and those would darken.
+   `.m,.ev` have `scroll-margin-top` so a linked message isn't hidden under the label.
    Search's conversation box matches a full name exactly (`EXACT`), otherwise by substring.
    **Navigation**: every page has the left-side panel from `sidebar(prefix)` (prefix = path to the
    Archive: `''`, `'../'` for conversations, `'../Archive/'` for run folders), built from `NAV`

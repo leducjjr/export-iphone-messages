@@ -105,6 +105,11 @@ def main():
     check(xe.timeline_panel(long_conv[:20]) == "", "short conversations get no date panel")
     check("id='d2024-01-05'" in (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8"),
           "day headings in transcripts have ids the date panel can jump to")
+    alex = (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8")
+    check("<div class='day' id='d2024-01-05'></div><div class='dh'>Fri 2024-01-05</div>" in alex
+          and ".dh{position:sticky" in alex and ".day{" in alex and "position:sticky" not in alex.split(".day{")[1].split("}")[0],
+          "the date label (with weekday) sticks at the top; the jump target is a separate, non-sticky element")
+    check(xe.day_label("2024-02-10") == "Sat 2024-02-10" and xe.day_label("") == "", "day labels add the weekday")
     check("EXACT[cv] ? c[0].toLowerCase() !== cv" in sp, "a full conversation name in Search matches only that conversation")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")

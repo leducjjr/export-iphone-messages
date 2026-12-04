@@ -27,6 +27,7 @@ Status: **Done** · **Next** · **Planned**
 | – | **Search improvements** | List by dates or conversation without a word, save all matches as CSV, photo previews, edited-messages filter with earlier versions. |
 | – | **One-command installers** | `install.ps1` (Windows: Python via winget, Apple Devices, shortcuts, daily schedule, first export, update and uninstall) and `install.sh` (Mac/Linux). No .exe because Smart App Control blocks unsigned programs. |
 | – | **Conversation date panel** | Long transcripts get a right-hand panel of years and months (with counts) to jump to, Go to a day, Oldest/Newest, and the current month highlighted while scrolling. |
+| – | **Sticky date in transcripts** | Each day's date (with weekday) stays pinned at the top of a conversation while you scroll through that day. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned

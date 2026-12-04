@@ -457,7 +457,10 @@ nav.side a:not(.brand):hover{background:#f0f0f5}nav.side a.cur{background:#e6eff
   nav.side h4{width:100%;margin:8px 8px 0}nav.side .brand{width:100%}}
 @media print{nav.side{display:none}body.side{padding:0}}
 h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-weight:normal}
-.day{text-align:center;color:#888;font-size:12px;margin:18px 0 6px;scroll-margin-top:12px}
+.day{height:0;margin-top:18px;scroll-margin-top:4px}.m,.ev{scroll-margin-top:44px}
+.dh{position:sticky;top:8px;z-index:3;width:max-content;margin:0 auto 6px;padding:3px 12px;border-radius:12px;
+  background:#fff;color:#555;font-size:12px}
+@media print{.dh{position:static}}
 body.tlon{padding-right:226px}
 aside.tl{position:fixed;top:0;right:0;bottom:0;width:200px;overflow-y:auto;background:#fff;border-left:1px solid #e3e3e8;
   padding:12px 10px;box-sizing:border-box;font-size:13px}
@@ -1626,6 +1629,14 @@ TIMELINE_JS = r"""
 })();"""
 
 
+def day_label(day):
+    """'2024-02-10' -> 'Sat 2024-02-10' (English weekday, so pages read the same on every PC)."""
+    try:
+        return "%s %s" % (("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[dt.date.fromisoformat(day).weekday()], day)
+    except (ValueError, TypeError):
+        return day
+
+
 def timeline_panel(msgs):
     """Right-hand date panel for a long conversation: years and months (with counts) to jump to."""
     E = html.escape
@@ -1691,7 +1702,8 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                         f"{E((m.get('last_seen_export') or '')[:10])})</span>") if gone else ""
             day = (m["date_local"] or "")[:10]
             if day != last_day:
-                parts.append(f"<div class='day' id='d{E(day)}'>{E(day)}</div>")
+                parts.append(f"<div class='day' id='d{E(day)}'></div>"      # jump target; the label below sticks
+                             f"<div class='dh'>{E(day_label(day))}</div>")
                 last_day = day
             if m.get("event"):
                 parts.append(f"<div class='ev' id='{anchor}'>{E(m['event'])} &middot; "

@@ -107,7 +107,9 @@ people. Tick **Show automated** to see them. A conversation can be moved either 
 ### Conversation transcripts
 
 Laid out like the Messages app: photos inline, reactions, replies, edits and effects. Each message
-shows the phone number used, and a divider marks where a contact switched numbers.
+shows the phone number used, and a divider marks where a contact switched numbers. Each day starts
+with its date and weekday, and that date stays pinned at the top of the window while you scroll
+through the day, so you always know when the messages on screen were sent.
 
 Long conversations get a **date panel** on the right: every year and month with its message count.
 Click a month to jump to it, use **Go to a day**, or the **Oldest** and **Newest** buttons. As you
