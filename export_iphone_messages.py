@@ -371,8 +371,16 @@ def attachment_relpath(fn):
 
 
 # --------------------------------------------------------------------------- contacts
+class ContactNames(dict):
+    """normalised number/email -> first contact name; .all[normalised] = every card it's saved on."""
+
+    def __init__(self):
+        super().__init__()
+        self.all = defaultdict(set)
+
+
 def load_contacts(path):
-    names = {}
+    names = ContactNames()
     if not path:
         return names
     try:
@@ -384,6 +392,7 @@ def load_contacts(path):
             name = " ".join(x for x in (first, last) if x) or org or nick
             if name:
                 names.setdefault(norm_handle(val), name)
+                names.all[norm_handle(val)].add(name)
         con.close()
     except sqlite3.Error as e:
         log(f"  ! Could not read contacts: {e}")
@@ -418,11 +427,12 @@ table.sortable th.asc::after{content:" \\25B2";font-size:10px}table.sortable th.
 .filterbar label{font-size:13px;color:#444;white-space:nowrap}
 .banner{background:#fff;border-left:4px solid #ff9f0a;padding:8px 12px;margin:10px 0;font-size:14px}
 .banner:empty{display:none}mark{background:#ffe27a;color:inherit;padding:0 1px}
-.small{font-size:12px;color:#666}"""
+.small{font-size:12px;color:#666}.reports{font-size:14px;margin:6px 0}"""
 
 SORT_FILTER_JS = r"""
 (function(){
   function key(td, numeric){ var t = td ? td.textContent.trim() : '';
+    if (td && td.dataset && td.dataset.s !== undefined) return td.dataset.s === '' ? -1 : +td.dataset.s;
     if (numeric) { var n = parseFloat(t.replace(/[^0-9.\-]/g,'')); return isNaN(n) ? -1 : n; } return t.toLowerCase(); }
   document.querySelectorAll('table.sortable').forEach(function(tbl){
     tbl.querySelectorAll('thead th').forEach(function(th, i){
@@ -1092,6 +1102,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
            f" &middot; latest backup {b['last_backup'].astimezone():%Y-%m-%d %H:%M} &middot; updated {E(stamp)}</p>"
            f"<form class='searchbar' action='search.html' method='get'><input name='q' placeholder='Search all messages&hellip;' "
            f"autofocus><button>Search</button></form>"
+           f"<p class='reports'>Reports: " + " &middot; ".join(f"<a href='{f}'>{t}</a>" for f, t in REPORTS) + "</p>"
            f"<div class='banner'>{banner}</div>"
            f"<div class='filterbar'><input id='flt' placeholder='Filter conversations by name or number&hellip;'>"
            f" <label><input type='checkbox' id='showauto'> Show automated</label></div>"
@@ -1103,6 +1114,254 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
            f"to see them.</p><script>{SORT_FILTER_JS}</script></body></html>"]
     write_file(site / "index.html", "".join(idx))
     return problems
+
+
+# --------------------------------------------------------------------------- reports
+REPORTS = [("numbers.html", "Number history"), ("contacts.html", "Contact summary"),
+           ("quiet.html", "Haven&rsquo;t talked in a while")]
+
+
+def _ts(m):
+    try:
+        return dt.datetime.strptime(m["date_local"][:19], "%Y-%m-%d %H:%M:%S")
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def _dur(seconds):
+    if seconds is None:
+        return ""
+    if seconds < 90:
+        return f"{seconds:.0f} sec"
+    if seconds < 5400:
+        return f"{seconds / 60:.0f} min"
+    if seconds < 172800:
+        return f"{seconds / 3600:.1f} h"
+    return f"{seconds / 86400:.1f} days"
+
+
+def _median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    mid = len(xs) // 2
+    return xs[mid] if len(xs) % 2 else (xs[mid - 1] + xs[mid]) / 2
+
+
+def report_page(title, intro, body, extra_js=""):
+    nav = " &middot; ".join(f"<a href='{f}'>{t}</a>" for f, t in REPORTS)
+    return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>{CSS}</style></head><body>"
+            f"<p><a href='index.html'>&larr; All conversations</a> &nbsp;|&nbsp; <a href='search.html'>Search</a>"
+            f" &nbsp;|&nbsp; Reports: {nav}</p><h1>{title}</h1><p class='small'>{intro}</p>{body}"
+            f"<script>{SORT_FILTER_JS}{extra_js}</script></body></html>")
+
+
+START_GAP = 8 * 3600        # a message after this much silence starts a new conversation
+REPLY_WINDOW = 24 * 3600    # replies slower than this aren't counted as replies
+
+
+def build_reports(site, recs, conv_rows, convs, contacts, b):
+    """Number history, contact summary and haven't-talked-in-a-while pages (+ CSVs) in the archive."""
+    E = html.escape
+    conv_by_name = {c["conversation"]: c for c in conv_rows}
+    asof = b["last_backup"].astimezone().replace(tzinfo=None)
+
+    # ---------------- 3. number history: (contact, number) -> usage
+    use = {}
+    for m in recs:
+        t = _ts(m)
+        if not t:
+            continue
+        if m["direction"] == "received" and m.get("sender_handle"):
+            who, num = m["sender"], m["sender_handle"]
+        elif m["direction"] == "sent" and m.get("contact_number"):
+            who, num = m["conversation"], m["contact_number"]
+        else:
+            continue
+        if not who or who == num or (conv_by_name.get(m["conversation"], {}).get("category") == "automated"):
+            continue                                   # unsaved numbers and automated senders are left out
+        u = use.setdefault((who, num), {"sent": 0, "received": 0, "first": t, "last": t, "convs": set(),
+                                        "first_g": m.get("guid"), "last_g": m.get("guid"), "first_conv": m["conversation"],
+                                        "last_conv": m["conversation"]})
+        u["sent" if m["direction"] == "sent" else "received"] += 1
+        u["convs"].add(m["conversation"])
+        if t < u["first"]:
+            u["first"], u["first_g"], u["first_conv"] = t, m.get("guid"), m["conversation"]
+        if t >= u["last"]:
+            u["last"], u["last_g"], u["last_conv"] = t, m.get("guid"), m["conversation"]
+    by_contact = defaultdict(list)
+    for (who, num), u in use.items():
+        by_contact[who].append((num, u))
+    num_rows = []
+    for who in sorted(by_contact, key=str.lower):
+        items = sorted(by_contact[who], key=lambda x: x[1]["last"], reverse=True)
+        for i, (num, u) in enumerate(items):
+            num_rows.append({"contact": who, "number": pretty_number(num), "status": "current" if i == 0 else "earlier",
+                             "numbers_for_contact": len(items), "first_used": u["first"].strftime("%Y-%m-%d"),
+                             "last_used": u["last"].strftime("%Y-%m-%d"), "sent": u["sent"], "received": u["received"],
+                             "conversations": "; ".join(sorted(u["convs"])), "_u": u})
+    shared = []
+    for key, names in getattr(contacts, "all", {}).items():
+        if len(names) > 1:
+            shared.append({"number": pretty_number(canonical_handle(key) if "@" not in key else key),
+                           "saved_on": "; ".join(sorted(names)), "cards": len(names)})
+    shared.sort(key=lambda r: r["number"])
+
+    def link(conv, guid, label):
+        c = conv_by_name.get(conv)
+        if not c:
+            return E(label)
+        return f"<a href='{E(c['file'])}{('#g' + E(guid)) if guid else ''}'>{E(label)}</a>"
+
+    h = ["<div class='filterbar'><input id='flt' placeholder='Filter by name or number&hellip;'> "
+         "<label><input type='checkbox' id='multi' checked> Only contacts with more than one number</label></div>",
+         "<table class='sortable' id='nums'><thead><tr><th>Contact</th><th>Number / email</th><th>Status</th>"
+         "<th>First used</th><th>Last used</th><th class='n'>Sent</th><th class='n'>Received</th></tr></thead><tbody>"]
+    for r in num_rows:
+        u = r["_u"]
+        h.append(f"<tr data-multi='{1 if r['numbers_for_contact'] > 1 else 0}'><td>{E(r['contact'])}</td>"
+                 f"<td>{E(r['number'])}</td><td>{'<b>current</b>' if r['status'] == 'current' else 'earlier'}</td>"
+                 f"<td class='dt'>{link(u['first_conv'], u['first_g'], r['first_used'])}</td>"
+                 f"<td class='dt'>{link(u['last_conv'], u['last_g'], r['last_used'])}</td>"
+                 f"<td class='n'>{r['sent']:,}</td><td class='n'>{r['received']:,}</td></tr>")
+    h.append("</tbody></table>")
+    h.append(f"<h2>Numbers saved on more than one contact card <span class='count'>({len(shared)})</span></h2>")
+    if shared:
+        h.append("<table class='sortable'><thead><tr><th>Number / email</th><th>Saved on</th></tr></thead><tbody>"
+                 + "".join(f"<tr><td>{E(r['number'])}</td><td>{E(r['saved_on'])}</td></tr>" for r in shared)
+                 + "</tbody></table><p class='small'>Messages from these numbers are shown under the first name found "
+                   "in your contacts. A shared family line or an old number reused by someone else are common causes.</p>")
+    else:
+        h.append("<p class='small'>None.</p>")
+    multi_js = """
+(function(){var cb=document.getElementById('multi'),f=document.getElementById('flt');
+ function go(){var on=cb.checked;document.querySelectorAll('#nums tbody tr').forEach(function(r){
+   if(on&&r.dataset.multi==='0'){r.style.display='none';}});}
+ cb.addEventListener('change',function(){f.dispatchEvent(new Event('input'));go();});
+ f.addEventListener('input',go);go();})();"""
+    n_multi = sum(1 for w in by_contact if len(by_contact[w]) > 1)
+    write_file(site / "numbers.html", report_page(
+        "Contact number history",
+        f"Every number or email each saved contact has used with you, first and last use, and which one is current. "
+        f"{n_multi:,} of {len(by_contact):,} contacts have used more than one. Click a date to open that message.",
+        "".join(h), multi_js))
+    write_csv(site / "numbers.csv", num_rows)
+    write_csv(site / "shared_numbers.csv", shared)
+
+    # ---------------- 4. contact summary and 5. haven't talked in a while (1:1 conversations with saved contacts)
+    group_from = defaultdict(int)
+    for m in recs:
+        c = conv_by_name.get(m["conversation"])
+        if c and len(c["_members"]) > 1 and m["direction"] == "received":
+            group_from[m["sender"]] += 1
+    people = []
+    for c in conv_rows:
+        mem = c["_members"]
+        if c["category"] != "people" or len(mem) != 1 or not mem[0][1]:
+            continue
+        msgs = [m for m in convs[c["conversation"]] if _ts(m) and not m.get("event")]
+        if not msgs:
+            continue
+        times = [_ts(m) for m in msgs]
+        sent = sum(m["direction"] == "sent" for m in msgs)
+        years = defaultdict(int)
+        months = set()
+        for t in times:
+            years[t.year] += 1
+            months.add((t.year, t.month))
+        busiest = max(years.items(), key=lambda kv: kv[1])
+        starts_me = starts_them = 0
+        my_reply, their_reply = [], []
+        prev_t, prev_dir = None, None
+        for m, t in zip(msgs, times):
+            gap = (t - prev_t).total_seconds() if prev_t else None
+            if gap is None or gap >= START_GAP:
+                if m["direction"] == "sent":
+                    starts_me += 1
+                else:
+                    starts_them += 1
+            elif m["direction"] != prev_dir and gap <= REPLY_WINDOW:
+                (my_reply if m["direction"] == "sent" else their_reply).append(gap)
+            prev_t, prev_dir = t, m["direction"]
+        first, last = min(times), max(times)
+        days_quiet = max(0, (asof - last).days)
+        active_months = len(months)
+        people.append({
+            "contact": c["conversation"], "numbers": mem[0][1], "messages": len(msgs), "sent": sent,
+            "received": len(msgs) - sent, "group_messages_from_them": group_from.get(c["conversation"], 0),
+            "first_message": first.strftime("%Y-%m-%d"), "last_message": last.strftime("%Y-%m-%d"),
+            "busiest_year": f"{busiest[0]} ({busiest[1]:,})", "active_months": active_months,
+            "you_start_pct": round(100 * starts_me / (starts_me + starts_them)) if (starts_me + starts_them) else "",
+            "your_typical_reply": _dur(_median(my_reply)), "their_typical_reply": _dur(_median(their_reply)),
+            "days_since_last": days_quiet,
+            "per_active_month": round(len(msgs) / active_months, 1) if active_months else 0,
+            "_file": c["file"], "_last_guid": msgs[-1].get("guid"), "_last_text": (msgs[-1]["text"] or "")[:120],
+            "_last_dir": msgs[-1]["direction"]})
+    people.sort(key=lambda p: -p["messages"])
+
+    h = ["<div class='filterbar'><input id='flt' placeholder='Filter by name or number&hellip;'></div>",
+         "<table class='sortable'><thead><tr><th>Contact</th><th class='n'>Messages</th><th class='n'>Sent</th>"
+         "<th class='n'>Received</th><th>First</th><th>Last</th><th>Busiest year</th><th class='n'>You start</th>"
+         "<th class='n'>Your reply</th><th class='n'>Their reply</th><th class='n'>In groups</th></tr></thead><tbody>"]
+    for p in people:
+        h.append(f"<tr><td><a href='{E(p['_file'])}'>{E(p['contact'])}</a><div class='small'>{E(p['numbers'])}</div></td>"
+                 f"<td class='n'>{p['messages']:,}</td><td class='n'>{p['sent']:,}</td><td class='n'>{p['received']:,}</td>"
+                 f"<td class='dt'>{p['first_message']}</td><td class='dt'>{p['last_message']}</td>"
+                 f"<td class='dt'>{E(p['busiest_year'])}</td>"
+                 f"<td class='n'>{(str(p['you_start_pct']) + '%') if p['you_start_pct'] != '' else ''}</td>"
+                 f"<td class='n' data-s='{_median_secs(p['your_typical_reply'])}'>{E(p['your_typical_reply'])}</td>"
+                 f"<td class='n' data-s='{_median_secs(p['their_typical_reply'])}'>{E(p['their_typical_reply'])}</td>"
+                 f"<td class='n'>{p['group_messages_from_them'] or ''}</td></tr>")
+    h.append("</tbody></table>")
+    write_file(site / "contacts.html", report_page(
+        "Contact summary",
+        f"One row per saved contact you've texted one-on-one ({len(people):,}). <b>You start</b>: share of conversations "
+        f"you began (a message after {START_GAP // 3600}+ hours of silence starts a conversation). <b>Reply</b> times are "
+        f"medians, counting only replies within 24 hours. <b>In groups</b>: messages they sent in group chats.",
+        "".join(h)))
+    write_csv(site / "contacts.csv", people)
+
+    quiet_js = """
+(function(){var d=document.getElementById('qd'),n=document.getElementById('qm'),f=document.getElementById('flt'),
+ c=document.getElementById('qc');
+ function go(){var days=+d.value,min=+n.value||0,shown=0;document.querySelectorAll('#quiet tbody tr').forEach(function(r){
+   if(r.style.display==='none')return;
+   var ok=(+r.dataset.days>=days)&&(+r.dataset.msgs>=min);if(!ok)r.style.display='none';else shown++;});
+   c.textContent=shown;}
+ function all(){f.dispatchEvent(new Event('input'));go();}
+ d.addEventListener('change',all);n.addEventListener('input',all);f.addEventListener('input',go);go();})();"""
+    h = ["<div class='filterbar'><input id='flt' placeholder='Filter by name or number&hellip;'> "
+         "<label>Quiet for at least <select id='qd'><option value='30'>1 month</option><option value='90' selected>3 months"
+         "</option><option value='180'>6 months</option><option value='365'>1 year</option><option value='730'>2 years"
+         "</option></select></label> <label>and at least <input id='qm' type='number' value='20' min='0' "
+         "style='width:60px'> messages</label></div><p class='small'><span id='qc'></span> people shown.</p>",
+         "<table class='sortable' id='quiet'><thead><tr><th>Contact</th><th class='n'>Days since last</th><th>Last message</th>"
+         "<th class='n'>Messages</th><th class='n'>Per active month</th><th>Active</th><th>Last message said</th></tr></thead><tbody>"]
+    for p in sorted(people, key=lambda p: -p["days_since_last"]):
+        who = "You" if p["_last_dir"] == "sent" else p["contact"].split(" ")[0]
+        h.append(f"<tr data-days='{p['days_since_last']}' data-msgs='{p['messages']}'>"
+                 f"<td><a href='{E(p['_file'])}'>{E(p['contact'])}</a><div class='small'>{E(p['numbers'])}</div></td>"
+                 f"<td class='n'>{p['days_since_last']:,}</td>"
+                 f"<td class='dt'><a href='{E(p['_file'])}#g{E(p['_last_guid'] or '')}'>{p['last_message']}</a></td>"
+                 f"<td class='n'>{p['messages']:,}</td><td class='n'>{p['per_active_month']}</td>"
+                 f"<td class='dt'>{p['first_message'][:7]} &ndash; {p['last_message'][:7]}</td>"
+                 f"<td class='small'>{E(who)}: {E(p['_last_text'])}</td></tr>")
+    h.append("</tbody></table>")
+    write_file(site / "quiet.html", report_page(
+        "Haven&rsquo;t talked in a while",
+        f"Saved contacts you've texted one-on-one, longest silence first, measured to the latest backup "
+        f"({asof:%Y-%m-%d}). Adjust the filters to widen or narrow the list.",
+        "".join(h), quiet_js))
+    return {"number_history_contacts": len(by_contact), "contacts_with_several_numbers": n_multi,
+            "shared_numbers": len(shared), "contact_summary_rows": len(people)}
+
+
+def _median_secs(text):
+    """Sort key for a formatted duration (keeps the reply-time columns sortable)."""
+    if not text:
+        return ""
+    v, unit = text.split(" ", 1)
+    return int(float(v) * {"sec": 1, "min": 60, "h": 3600, "days": 86400}[unit])
 
 
 # --------------------------------------------------------------------------- export
@@ -1435,6 +1694,7 @@ def run_export(args):
     # ---- the archive site (index, transcripts, search) and the archive CSVs
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
     warnings.extend(render_site(archive_dir, all_records, arch_rows, arch_convs, new_guids, banner, b, stamp))
+    report_stats = build_reports(archive_dir, all_records, arch_rows, arch_convs, contacts, b)
     write_csv(archive_dir / "conversations.csv", arch_rows)
     write_csv(archive_dir / "messages.csv", all_records)
 
@@ -1483,6 +1743,7 @@ def run_export(args):
         "empty_placeholders_skipped": empty_stubs,
         "conversations": len(conv_rows),
         "archive_messages": len(all_records),
+        "reports": report_stats,
         "archive_added_this_run": merge_stats["added"],
         "archive_no_longer_on_phone": archive.count_removed(),
         "people_conversations": sum(c["category"] == "people" for c in conv_rows),

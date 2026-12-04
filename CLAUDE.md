@@ -87,6 +87,11 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    unique file names. Used twice: for this run's records (daily CSV) and for all archive records (site).
 8. **write_csv**, **render_site(site, …)** (transcripts, `search_data.js`, `search.html`, `index.html`).
    Anchors are `id='g<guid>'` (ROWIDs can repeat across phones and restores).
+8b. **build_reports(site, …)**: `numbers.html/.csv` + `shared_numbers.csv` (needs `ContactNames.all`,
+   every card a number is saved on), `contacts.html/.csv`, `quiet.html`. People = 1:1 conversations
+   with a saved contact in the people category. Conversation start = first message after 8 h of
+   silence; reply = direction switch within 24 h (median). "Days since" is measured to the backup date.
+   Reports are listed in `REPORTS` (nav on every report page and the index).
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
    use `link_prefix='../Archive/'`.
@@ -151,8 +156,8 @@ is public.
 ## Roadmap
 
 The roadmap lives in **[`docs/ROADMAP.md`](docs/ROADMAP.md)**. Start there when picking up new work,
-and keep it current: move items to **Done** when they ship. Agreed next item: **3. Contact number
-history**.
+and keep it current: move items to **Done** when they ship. Agreed next item: **6. Activity over
+time**.
 
 New reports should be separate HTML pages linked from `index.html`, with sortable and filterable
 tables, plus a CSV when the data is tabular.

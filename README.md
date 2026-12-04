@@ -35,6 +35,13 @@ numbers, and messages that disappeared from the phone.
 
 ![What's new](docs/images/whats-new.png)
 
+**Reports**: number history (every number each contact has used, and which is current) and a
+contact summary (messages, busiest year, who starts conversations, typical reply times).
+
+![Contact number history](docs/images/number-history.png)
+
+![Contact summary](docs/images/contact-summary.png)
+
 **Kept after deletion**: a message deleted from the phone stays in the archive, labelled with the
 date it was last seen.
 
@@ -63,6 +70,9 @@ with a **"no longer on phone"** label and the date it was last seen.
 | `search.html` | Offline search across every message in the archive. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message. |
 | `conversations/*.html` | One transcript per conversation, laid out like the Messages app, with photos, video and voice messages inline, plus reactions, replies, edits and effects. Each message shows which phone number was used, and a divider marks where a contact switched numbers. |
 | `attachments/<conversation>/` | Photos, videos and files, stored **once** and renamed `YYYY-MM-DD_HHMMSS_<original name>`. A file is kept even if the phone later offloads it to iCloud. |
+| `numbers.html` / `numbers.csv` | **Number history**: every number or email each saved contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card (`shared_numbers.csv`). |
+| `contacts.html` / `contacts.csv` | **Contact summary**: per contact you've texted one-on-one: messages sent and received, first and last, busiest year, share of conversations you started, typical reply time (yours and theirs), and messages they sent in group chats. |
+| `quiet.html` | **Haven't talked in a while**: contacts sorted by time since the last message, with filters for how long and how many messages you used to exchange. |
 | `messages.csv` | Every message in the archive, plus `on_phone`, `first_seen_export`, `last_seen_export` and `removed_from_phone_by`. |
 | `conversations.csv` | One row per conversation: category, participants and numbers, counts, first and last message. |
 | `archive.db` | The archive itself (SQLite). The HTML and CSV are regenerated from it on every run. |

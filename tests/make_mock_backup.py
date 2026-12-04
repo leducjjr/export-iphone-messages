@@ -135,7 +135,8 @@ ATTACHMENTS = {3: ("~/Library/SMS/Attachments/aa/01/GUID1/IMG_0001.JPG", "image/
                10: ("~/Library/SMS/Attachments/bb/02/GUID2/IMG_0002.HEIC", "image/heic", False)}
 
 CONTACTS = [("Alex", "Rivera", ["(281) 555-0101", "281-555-0102"]), ("Sam", "Lee", ["sam@example.com"]),
-            ("Jordan", "Park", ["713-555-0199"])]
+            ("Jordan", "Park", ["713-555-0199"]),
+            ("Rivera", "Home", ["+1 281 555 0101"])]   # same number on a second card (shared line)
 AFTER_CONTACT_NUMBERS = {"Alex": ["+1 281 555 0103"]}
 
 # Extra made-up conversations for documentation screenshots (demo=True); test-only edge cases are left out.

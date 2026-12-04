@@ -11,25 +11,16 @@ Status: **Done** · **Next** · **Planned**
 |---|---|---|
 | 1 | **What's new since last export** | `whats_new.html` / `whats_new.csv` in each daily folder, with a banner on the index. Shows new messages per conversation, new conversations, contacts who started using a different number, numbers seen for the first time, and messages no longer on the phone. |
 | 2 | **Search page** | Offline search across every message in the archive, with filters for conversation (type to filter), people or automated, sent or received, and dates. Results link to the exact message. |
+| 3 | **Contact number history** | `numbers.html` / `numbers.csv`: each number per contact with first/last use and current/earlier status; `shared_numbers.csv` for numbers saved on several cards. |
+| 4 | **Contact summary** | `contacts.html` / `contacts.csv`: counts, first/last, busiest year, who starts conversations (8-hour gap), median reply times within 24 hours, group-chat messages. |
+| 5 | **Haven't talked in a while** | `quiet.html`: longest silence first, measured to the latest backup, filterable by silence length and message count. |
 | 9 | **Automated vs. personal** | Short codes, sender IDs, toll-free and carrier numbers, and unknown email senders are separated from people. Overrides go in `conversation_categories.csv`. |
 | – | **Cumulative archive** | One view of every message ever exported. Messages deleted from the phone are kept and labelled. Photos are stored once. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned
 
-### Most useful for regular runs
-
-**3. Contact number history.** Every contact with each number or email they've used, and the first
-and last date for each, so contacts who switched phones are all on one page. Also flags numbers
-shared by more than one contact (for example, a family landline).
-
-### People and patterns
-
-**4. Contact summary.** Per person: messages sent and received, first and last contact, busiest
-year, who usually starts conversations, and typical reply time (yours and theirs).
-
-**5. Haven't talked in a while.** People you used to text regularly, sorted by how long it's been
-since the last message.
+### Patterns
 
 **6. Activity over time.** Messages per month across all years, plus an hour-of-day by day-of-week
 chart showing when you text most.
@@ -46,10 +37,7 @@ unknown contacts, gathered on one page.
 
 ## Suggested order
 
-**Next:** 3 (contact number history). It builds directly on the per-message phone numbers already
-in the archive.
-
-Then 4 and 5, which share the same per-contact numbers, then 6, 8, 7 and 10.
+**Next:** 6 (activity over time), then 8 (attachment index), 7 (link library) and 10 (possible spam).
 
 ## Ideas noted along the way
 

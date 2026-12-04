@@ -133,6 +133,29 @@ def main():
     check(fam["not_on_phone"] == "1", "conversation counts messages no longer on the phone")
     check("gg23" in (archive / "search_data.js").read_text(encoding="utf-8"), "removed message still searchable")
 
+    nums = read_csv(archive / "numbers.csv")
+    alex_nums = [r for r in nums if r["contact"] == "Alex Rivera"]
+    check(len(alex_nums) == 3, f"number history lists Alex's 3 numbers (got {len(alex_nums)})")
+    cur = [r for r in alex_nums if r["status"] == "current"]
+    check(len(cur) == 1 and cur[0]["number"] == "+1 (281) 555-0103", "newest number marked current")
+    check(all(r["contact"] not in ("55555", "ACME-ALERT") for r in nums), "automated senders left out of number history")
+    shared = read_csv(archive / "shared_numbers.csv")
+    check(any("Alex Rivera" in r["saved_on"] and "Rivera Home" in r["saved_on"] for r in shared),
+          "number saved on two contact cards is flagged")
+    people = {r["contact"]: r for r in read_csv(archive / "contacts.csv")}
+    a = people.get("Alex Rivera", {})
+    check(a.get("messages") == "8" and a.get("sent") == "3", f"contact summary counts Alex's 1:1 messages ({a.get('messages')})")
+    check(a.get("your_typical_reply") == "60 min" and a.get("their_typical_reply") == "",
+          f"reply time: 1 h for you, none for Alex (gaps over 8 h start a new conversation) ({a.get('your_typical_reply')!r})")
+    check(a.get("you_start_pct") not in (None, ""), "conversation starter share computed")
+    check(a.get("group_messages_from_them") == "3", "messages in group chats counted")
+    check("Family" not in people and "55555" not in people, "groups and automated senders excluded from contact summary")
+    check(people.get("Jordan Park", {}).get("days_since_last") not in (None, "", "0"), "days since last message computed")
+    quiet = (archive / "quiet.html").read_text(encoding="utf-8")
+    check("Jordan Park" in quiet and "data-days=" in quiet, "quiet page lists contacts with silence length")
+    idx = (archive / "index.html").read_text(encoding="utf-8")
+    check(all(f in idx for f in ("numbers.html", "contacts.html", "quiet.html")), "reports linked from the index")
+
     print("== run 3 (archive deleted -> rebuilt from earlier export folders)")
     shutil.rmtree(archive / "conversations")
     (archive / "archive.db").unlink()
