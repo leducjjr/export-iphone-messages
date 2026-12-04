@@ -191,6 +191,23 @@ def main():
         check(any("could not be turned into a thumbnail" in w for w in summ2["warnings"]),
               "a damaged HEIC becomes a warning, not a crash")
         check(summ2["reports"]["thumbnails"]["thumbnails_made"] == 0, "thumbnails are made once and reused on later runs")
+    # installed-but-blocked (Smart App Control): a load failure must be reported, not crash the run
+    import builtins
+    real_import = builtins.__import__
+    def blocked(name, *a, **k):
+        if name == "pillow_heif":
+            raise ImportError("DLL load failed while importing _pillow_heif: An Application Control policy has blocked this file.")
+        return real_import(name, *a, **k)
+    sys.path.insert(0, str(REPO))
+    import export_iphone_messages as exp
+    builtins.__import__ = blocked
+    try:
+        st = exp.make_thumbnails(WORK / "nothumbs_site", [{"_atts": [{"path": "attachments/x/a.HEIC"}]}])
+    finally:
+        builtins.__import__ = real_import
+    if has_heif:
+        check("Application Control" in st["load_error"] and not st["available"],
+              "pillow-heif blocked from loading is reported as blocked, not as 'not installed'")
     else:
         print("  (pillow-heif not installed: thumbnail checks skipped; run continued without it)")
         check(not thumb.exists(), "no thumbnails without pillow-heif, and no crash")

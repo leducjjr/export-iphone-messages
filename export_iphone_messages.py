@@ -1298,7 +1298,8 @@ def make_thumbnails(site, recs, enabled=True):
     """
     todo = [a for m in recs for a in (m.get("_atts") or [])
             if a.get("path") and os.path.splitext(a["path"])[1].lower() in THUMB_EXT]
-    stats = {"heic_photos": len(todo), "thumbnails_made": 0, "thumbnail_failures": 0, "available": False}
+    stats = {"heic_photos": len(todo), "thumbnails_made": 0, "thumbnail_failures": 0, "available": False,
+             "load_error": ""}
     for a in todo:                                   # thumbnails made by earlier runs
         if (site / thumb_rel(a["path"])).exists():
             a["thumb"] = thumb_rel(a["path"])
@@ -1310,7 +1311,10 @@ def make_thumbnails(site, recs, enabled=True):
         from PIL import Image, ImageOps
         import pillow_heif
         pillow_heif.register_heif_opener()
-    except ImportError:
+    except Exception as e:                            # not installed, or installed but blocked from loading
+        import importlib.util
+        if importlib.util.find_spec("pillow_heif") or importlib.util.find_spec("PIL"):
+            stats["load_error"] = f"{type(e).__name__}: {e}"
         return stats
     stats["available"] = True
     log(f"  Making {len(missing):,} photo thumbnail(s) for HEIC/TIFF photos (first run only)...")
@@ -2242,7 +2246,11 @@ def run_export(args):
     # ---- the archive site (index, transcripts, search) and the archive CSVs
     banner = wn["banner"].replace("href='whats_new.html'", f"href='../{out.name}/whats_new.html'")
     thumb_stats = make_thumbnails(archive_dir, all_records, enabled=not args.no_thumbnails)
-    if thumb_stats["heic_photos"] and not thumb_stats["available"] and not args.no_thumbnails:
+    if thumb_stats["load_error"] and not args.no_thumbnails:
+        log(f"  Note: pillow-heif is installed but couldn't load, so HEIC photos get no thumbnails "
+            f"({thumb_stats['load_error'][:120]}). On Windows this is usually Smart App Control blocking "
+            f"its files. Everything else in this run is unaffected.")
+    elif thumb_stats["heic_photos"] and not thumb_stats["available"] and not args.no_thumbnails:
         log(f"  Tip: {thumb_stats['heic_photos']:,} HEIC photos can't be previewed in a browser. "
             f"Run  py -m pip install pillow pillow-heif  once to add thumbnails.")
     if thumb_stats["thumbnail_failures"]:

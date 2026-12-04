@@ -355,6 +355,13 @@ first run can take a few minutes for thousands of photos. Later runs only conver
 The thumbnails appear on the attachments page and in the conversations, and clicking one opens the
 original photo. If the packages aren't installed, the run prints a one-line tip and carries on.
 
+**Windows Smart App Control.** On PCs with Smart App Control turned on, Windows may show "Part of
+this app has been blocked" and refuse to load pillow-heif's compiled files, because they aren't
+digitally signed. The export still finishes normally. You just get no HEIC thumbnails, and the run
+prints a note saying pillow-heif couldn't load. The setting is in **Windows Security > App & browser
+control > Smart App Control**. Leaving it on is the safer choice. On older Windows 11 builds,
+turning it off can't be undone without reinstalling Windows.
+
 ### Running on a schedule (Task Scheduler)
 
 **With the Task Scheduler window:**
