@@ -109,6 +109,14 @@ people. Tick **Show automated** to see them. A conversation can be moved either 
 Laid out like the Messages app: photos inline, reactions, replies, edits and effects. Each message
 shows the phone number used, and a divider marks where a contact switched numbers.
 
+Long conversations get a **date panel** on the right: every year and month with its message count.
+Click a month to jump to it, use **Go to a day**, or the **Oldest** and **Newest** buttons. As you
+scroll, the panel highlights the month you're reading. It's hidden on narrow windows and when
+printing.
+
+![Date panel](docs/images/conversation-timeline.png)
+
+
 ![Conversation transcript](docs/images/conversation.png)
 
 ### Search across every message

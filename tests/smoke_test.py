@@ -96,6 +96,16 @@ def main():
     check("searchURL({wd:" in ap and "searchURL({from:iso,to:iso})" in ap, "heatmap squares and days link to Search")
     check("['conv', 'from', 'to'].forEach" in sp and "WD !== null && wdOf(m) !== WD" in sp,
           "search accepts conversation, dates, weekday and hour from the link")
+    sys.path.insert(0, str(REPO))
+    import export_iphone_messages as xe
+    long_conv = [{"date_local": f"20{20 + i // 120}-{1 + (i // 10) % 12:02d}-{1 + i % 28:02d} 10:00:00"} for i in range(300)]
+    tl = xe.timeline_panel(long_conv)
+    check("<aside class='tl'" in tl and "data-m='2020-01'" in tl and "href='#d2020-01-01'" in tl and "id='tljump'" in tl,
+          "long conversations get a date panel with months that link to their first day")
+    check(xe.timeline_panel(long_conv[:20]) == "", "short conversations get no date panel")
+    check("id='d2024-01-05'" in (archive / convs["Alex Rivera"]["file"]).read_text(encoding="utf-8"),
+          "day headings in transcripts have ids the date panel can jump to")
+    check("EXACT[cv] ? c[0].toLowerCase() !== cv" in sp, "a full conversation name in Search matches only that conversation")
     hp = (archive / "search_help.html").read_text(encoding="utf-8")
     check("search_help.html" in sp and "Try it" in hp and "mode=re" in hp, "search help page with Try it examples, linked from search")
     g10 = next(m for m in smsgs if m[5] == "gg10")                # its photo is only in iCloud

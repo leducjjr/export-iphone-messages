@@ -137,6 +137,10 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    `edits.html/.csv`: edited messages (`_edits` = `[[local time, text], ...]` from
    `decode_edit_history`, original first; the archive keeps `_edits` it already has). Transcripts
    show a `<details class='eh'>` with the earlier versions.
+   **Transcript date panel**: `timeline_panel(msgs)` adds a right-hand `aside.tl` (years → months with
+   counts, links to `#dYYYY-MM-DD` day headings, Go to a day, Oldest/Newest) to conversations with at
+   least `TIMELINE_MIN` (150) messages over 2+ months; `TIMELINE_JS` highlights the month in view.
+   Search's conversation box matches a full name exactly (`EXACT`), otherwise by substring.
    **Navigation**: every page has the left-side panel from `sidebar(prefix)` (prefix = path to the
    Archive: `''`, `'../'` for conversations, `'../Archive/'` for run folders), built from `NAV`
    (groups of pages; `@latest` = the newest run's what's new and folder, from `SITE['latest']`, set in

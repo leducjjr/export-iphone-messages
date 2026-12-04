@@ -80,6 +80,9 @@ def main():
         shot((arch / "links.html").as_uri(), "links.png", 560)
         shot((arch / "edits.html").as_uri(), "edits.png", 330)
         shot((arch / "evidence.html").as_uri(), "evidence.png", 900)
+        shot((arch / "conversations" / "Taylor Brooks.html").as_uri(), "conversation-timeline.png", None,
+             before=lambda: pg.evaluate("document.querySelector(\"aside.tl a[data-m='2024-06']\").closest('details').open=true;"
+                                        "document.querySelector(\"aside.tl a[data-m='2024-06']\").click()"))
         shot((arch / "search_help.html").as_uri(), "search-help.png", 900)
         shot((arch / "spam.html").as_uri(), "spam.png", 360)
         b.close()

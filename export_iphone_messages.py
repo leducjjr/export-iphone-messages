@@ -457,7 +457,19 @@ nav.side a:not(.brand):hover{background:#f0f0f5}nav.side a.cur{background:#e6eff
   nav.side h4{width:100%;margin:8px 8px 0}nav.side .brand{width:100%}}
 @media print{nav.side{display:none}body.side{padding:0}}
 h1{font-size:20px}h2{font-size:16px;margin:22px 0 8px}.count{color:#888;font-weight:normal}
-.day{text-align:center;color:#888;font-size:12px;margin:18px 0 6px}
+.day{text-align:center;color:#888;font-size:12px;margin:18px 0 6px;scroll-margin-top:12px}
+body.tlon{padding-right:226px}
+aside.tl{position:fixed;top:0;right:0;bottom:0;width:200px;overflow-y:auto;background:#fff;border-left:1px solid #e3e3e8;
+  padding:12px 10px;box-sizing:border-box;font-size:13px}
+aside.tl .tlh{display:flex;justify-content:space-between;margin-bottom:8px}
+aside.tl .tlb{padding:3px 6px;border:1px solid #d6d6de;border-radius:6px;text-decoration:none;color:#0645ad;font-size:12px}
+aside.tl label{display:block;margin-bottom:6px}aside.tl input{width:100%;box-sizing:border-box;margin-top:3px;font-size:13px}
+aside.tl summary{cursor:pointer;padding:4px;font-weight:600}
+aside.tl summary span,aside.tl a span{float:right;color:#888;font-weight:400;font-size:12px}
+aside.tl details a{display:block;padding:2px 6px 2px 18px;border-radius:5px;color:#0645ad;text-decoration:none}
+aside.tl details a:hover{background:#f0f0f5}aside.tl details a.cur{background:#e6efff;color:#111;font-weight:600}
+@media (max-width:1150px){aside.tl{display:none}body.tlon{padding-right:24px}}
+@media print{aside.tl{display:none}body.tlon{padding-right:0}}
 .m{display:flex;flex-direction:column;margin:4px 0}.m.sent{align-items:flex-end}.m.received{align-items:flex-start}
 .b{max-width:70%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
 .sent .b{background:#0a84ff;color:#fff}.sent.SMS .b{background:#30d158}.received .b{background:#e5e5ea}
@@ -615,6 +627,8 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
         return "<li><span class='dt'>" + esc(e[0]) + "</span> " + mark(e[1], ts) + (i ? '' : ' <b>(original)</b>') + "</li>"; })
       .join('') + "</ol></details>";
   }
+  var EXACT = {};                                     // a full name picked from the list matches only that conversation
+  CONVS.forEach(function(c){ EXACT[c[0].toLowerCase()] = 1; });
   var dl = $('convlist'); CONVS.forEach(function(c){ var o=document.createElement('option'); o.value=c[0]; dl.appendChild(o); });
   var sortK = 1, sortAsc = false, timer = null, last = [];
   // weekday (Mon = 0) and hour filters, set from the Activity page's heatmap
@@ -661,7 +675,7 @@ SEARCH_HTML = r"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Search
       if (dir !== '' && String(m[2]) !== dir) continue;
       if (f && m[1].substr(0,10) < f) continue;
       if (to && m[1].substr(0,10) > to) continue;
-      if (cv && c[0].toLowerCase().indexOf(cv) < 0) continue;
+      if (cv && (EXACT[cv] ? c[0].toLowerCase() !== cv : c[0].toLowerCase().indexOf(cv) < 0)) continue;
       if (edOnly && !m[8]) continue;
       if (WD !== null && wdOf(m) !== WD) continue;
       if (HR !== null && +m[1].substr(11, 2) !== HR) continue;
@@ -1581,6 +1595,69 @@ target='_blank' rel='noopener noreferrer'>MDN&rsquo;s regular expression cheat s
 <script>{SORT_FILTER_JS}</script></body></html>"""
 
 
+TIMELINE_MIN = 150          # conversations with fewer messages (or a single month) get no timeline panel
+TIMELINE_JS = r"""
+(function(){
+  var days = [].slice.call(document.querySelectorAll('.day[id^="d"]')), links = {}, cur = null;
+  document.querySelectorAll('aside.tl a[data-m]').forEach(function(a){ links[a.dataset.m] = a; });
+  function mark(m){
+    var a = links[m]; if (!a || a === cur) return;
+    if (cur) cur.classList.remove('cur');
+    cur = a; a.classList.add('cur');
+    var d = a.closest('details'); if (d && !d.open) d.open = true;
+    a.scrollIntoView({block: 'nearest'});
+  }
+  function update(){                                 // the month of the last day heading above the middle of the screen
+    var y = innerHeight * 0.35, lo = 0, hi = days.length - 1, best = 0;
+    while (lo <= hi) { var mid = (lo + hi) >> 1;
+      if (days[mid].getBoundingClientRect().top <= y) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) best = days.length - 1;   // at the bottom
+    if (days.length) mark(days[best].id.substr(1, 7));
+  }
+  var t = null; addEventListener('scroll', function(){ if (!t) t = setTimeout(function(){ t = null; update(); }, 80); });
+  document.getElementById('tljump').addEventListener('change', function(){
+    var v = this.value, ids = days.map(function(d){ return d.id.substr(1); });
+    if (!v) return;
+    var hit = ids.filter(function(x){ return x >= v; })[0] || ids[ids.length - 1];
+    var el = document.getElementById('d' + hit); if (el) el.scrollIntoView();
+    document.getElementById('tlnote').textContent = hit === v ? '' : 'No messages that day; showing ' + hit + '.';
+  });
+  update();
+})();"""
+
+
+def timeline_panel(msgs):
+    """Right-hand date panel for a long conversation: years and months (with counts) to jump to."""
+    E = html.escape
+    months, first_day = {}, {}
+    for m in msgs:
+        day = (m.get("date_local") or "")[:10]
+        if len(day) < 10:
+            continue
+        ym = day[:7]
+        months[ym] = months.get(ym, 0) + 1
+        first_day.setdefault(ym, day)
+    if len(msgs) < TIMELINE_MIN or len(months) < 2:
+        return ""
+    names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    years = {}
+    for ym in sorted(months):
+        years.setdefault(ym[:4], []).append(ym)
+    last_year = max(years)
+    out = ["<aside class='tl' aria-label='Jump to a date'><div class='tlh'><a href='#' class='tlb'>&uarr; Oldest</a>"
+           "<a href='#end' class='tlb'>Newest &darr;</a></div>",
+           f"<label class='small'>Go to a day<input type='date' id='tljump' min='{min(first_day.values())}' "
+           f"max='{(msgs[-1].get('date_local') or '')[:10]}'></label><div id='tlnote' class='small'></div>"]
+    for y, yms in years.items():
+        total = sum(months[ym] for ym in yms)
+        out.append(f"<details{' open' if y == last_year else ''}><summary>{y} <span>{total:,}</span></summary>")
+        out.extend(f"<a href='#d{E(first_day[ym])}' data-m='{ym}'>{names[int(ym[5:7]) - 1]} "
+                   f"<span>{months[ym]:,}</span></a>" for ym in yms)
+        out.append("</details>")
+    out.append(f"</aside><script>{TIMELINE_JS}</script>")
+    return "".join(out)
+
+
 def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     """Write index.html, search.html, search_data.js and conversations/*.html into `site`."""
     E = html.escape
@@ -1614,7 +1691,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                         f"{E((m.get('last_seen_export') or '')[:10])})</span>") if gone else ""
             day = (m["date_local"] or "")[:10]
             if day != last_day:
-                parts.append(f"<div class='day'>{E(day)}</div>")
+                parts.append(f"<div class='day' id='d{E(day)}'>{E(day)}</div>")
                 last_day = day
             if m.get("event"):
                 parts.append(f"<div class='ev' id='{anchor}'>{E(m['event'])} &middot; "
@@ -1671,7 +1748,11 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                          f"id='{anchor}'>{reply}<div class='b'>{body}</div>{rx}"
                          f"<div class='meta'>{who}{E(m['date_local'][11:16])} &middot; {E(m.get('service') or '')}"
                          f"{' &middot; ' + E(', '.join(flags)) if flags else ''}{new_tag}{gone_tag}</div></div>")
-        parts.append("</body></html>")
+        tl = timeline_panel(msgs)
+        if tl:
+            parts[0] = parts[0].replace("<body class='side'>", "<body class='side tlon'>", 1)
+            parts.append(tl)
+        parts.append("<div id='end'></div></body></html>")
         page = site / c["file"]
         try:
             write_file(page, "".join(parts))

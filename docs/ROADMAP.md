@@ -26,6 +26,7 @@ Status: **Done** · **Next** · **Planned**
 | – | **Integrity fingerprints** | `integrity.json` per run (SHA-256 of run files, backup sources, attachments, the script), fingerprint in the export history, `--verify FOLDER`, `KEEP` marker; README section "Using exports as evidence"; in-archive **Legal use guide** page (`evidence.html`). |
 | – | **Search improvements** | List by dates or conversation without a word, save all matches as CSV, photo previews, edited-messages filter with earlier versions. |
 | – | **One-command installers** | `install.ps1` (Windows: Python via winget, Apple Devices, shortcuts, daily schedule, first export, update and uninstall) and `install.sh` (Mac/Linux). No .exe because Smart App Control blocks unsigned programs. |
+| – | **Conversation date panel** | Long transcripts get a right-hand panel of years and months (with counts) to jump to, Go to a day, Oldest/Newest, and the current month highlighted while scrolling. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
 
 ## Planned
