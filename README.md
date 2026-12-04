@@ -40,9 +40,45 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 - [Using exports as evidence](#using-exports-as-evidence): fingerprints, `--verify`, keeping a run's folder, and the limits
 
 **Running it**
-- [Windows setup](#one-time-setup-windows), [Mac and Linux](#mac-and-linux), [options](#options)
+- [Quick install](#quick-install) with one command, or [Windows setup](#one-time-setup-windows) by hand, [Mac and Linux](#mac-and-linux), [options](#options)
 - [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
 - [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone)
+
+## Quick install
+
+**Windows:** open **PowerShell** (Start menu, type *PowerShell*), paste this line and press Enter.
+No administrator rights are needed.
+
+```
+irm https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.ps1 | iex
+```
+
+It walks you through everything:
+
+1. Installs Python if needed (with winget, for your user only).
+2. Offers to install Apple's **Apple Devices** app from the Microsoft Store.
+3. Asks for a folder (default: *Documents\iPhone Messages Export*; a OneDrive folder works well) and
+   downloads the script there.
+4. Adds **Export iPhone Messages** and **iPhone Messages archive** shortcuts to the Start menu and
+   desktop.
+5. Offers to run the export every day (Task Scheduler).
+6. If an iPhone backup is already on the PC, offers to run the first export and opens the archive.
+
+Run the same line again to **update** to the newest version; your exports are never touched. To
+**remove** it, run the line and answer **U**: the program files, shortcuts and schedule are removed
+and your exports are kept.
+
+**Mac or Linux:** paste this into Terminal (see [Mac and Linux](#mac-and-linux) for the backup step):
+
+```
+curl -fsSL https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.sh | sh
+```
+
+*Why not a downloadable .exe?* Windows 11's **Smart App Control** blocks programs that aren't
+digitally signed, and it can't be bypassed for one app, so an unsigned .exe would simply not run on
+many PCs. The installer only uses Python (which is signed) and the script itself, so it works with
+Smart App Control turned on. You can read the installers before running them:
+[install.ps1](install.ps1), [install.sh](install.sh).
 
 ---
 
@@ -246,6 +282,7 @@ These are lightweight: no photos or transcripts, which live in the archive.
 
 ## One-time setup (Windows)
 
+The [quick install](#quick-install) does all of this for you. These are the same steps by hand.
 On a Mac or Linux, see [Mac and Linux](#mac-and-linux) instead.
 
 ### 1. Get the files

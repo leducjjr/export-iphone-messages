@@ -8,6 +8,7 @@ Runs two exports (before / after) into tests/_work and checks the outputs.
 Exit code 0 = all checks passed.
 """
 import csv
+import os
 import hashlib
 import json
 import re
@@ -398,6 +399,23 @@ def main():
           "--verify reports a changed file and a missing file")
     shutil.rmtree(tamper)
     check(verify(WORK).returncode == 1, "--verify on a folder without integrity.json fails clearly")
+
+    print("== installers")
+    ps1 = (REPO / "install.ps1").read_text(encoding="utf-8")
+    check(all(ord(c) < 128 for c in ps1), "install.ps1 is plain ASCII (Windows PowerShell 5.1 reads it safely)")
+    names = re.search(r"\$Files\s*=\s*@\(([^)]*)\)", ps1).group(1)
+    for f in re.findall(r"'([^']+)'", names):
+        check((REPO / ("docs/images/" + f if f == "logo.ico" else f)).exists(), f"install.ps1 downloads {f}, which exists")
+    sh_files = re.search(r'FILES="([^"]+)"', (REPO / "install.sh").read_text(encoding="utf-8")).group(1).split()
+    check(all((REPO / f).exists() for f in sh_files), "install.sh downloads files that exist")
+    lb = subprocess.run([sys.executable, str(REPO / "export_iphone_messages.py"), "--list-backups", "--backup",
+                         str(backup)], capture_output=True, text=True, encoding="utf-8").stdout
+    check("unencrypted" in lb, "--list-backups says 'unencrypted', which install.ps1 looks for")
+    inst = WORK / "installed"
+    env = dict(os.environ, EXPORT_IPHONE_RAW=REPO.as_uri(), EXPORT_IPHONE_DIR=str(inst), EXPORT_IPHONE_YES="n")
+    res = subprocess.run(["sh", str(REPO / "install.sh")], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+    check(res.returncode == 0 and (inst / "export_iphone_messages.py").exists()
+          and os.access(inst / "export_iphone_messages.sh", os.X_OK), "install.sh installs the script")
 
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))

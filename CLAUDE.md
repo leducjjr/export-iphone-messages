@@ -66,6 +66,16 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
 - Keep `export_iphone_messages.py` as a single file, so the owner can copy one `.py` and one `.bat`
   (or `.sh` on Mac/Linux, which end users may use). Keep the script OS-neutral: `pathlib`, no
   Windows-only calls. `find_backups` explains the macOS Full Disk Access block instead of crashing.
+- **Installers**: `install.ps1` (Windows; `irm … | iex`; installs Python 3.13 with winget for the
+  user, offers Apple Devices `9NP83LWLPZ9K`, downloads `$Files` from `main`, shortcuts, optional Task
+  Scheduler job, first export; U = uninstall keeping exports) and `install.sh` (Mac/Linux; `curl … |
+  sh`; env `EXPORT_IPHONE_RAW/DIR/YES` for tests; optional cron). No .exe: Smart App Control blocks
+  unsigned executables with no per-app override (owner's PC has it on). `install.ps1` must stay
+  ASCII and work in Windows PowerShell 5.1 (`$ErrorActionPreference='Continue'` because native
+  stderr would otherwise stop it); shortcuts use WScript.Shell with a `.url` fallback in case
+  PowerShell is restricted. PowerShell can't be run in the dev workspace, so check it on Windows
+  after changes. The smoke test checks both installers' file lists exist and the `--list-backups`
+  words the PowerShell installer looks for.
 - Run `python tests/smoke_test.py` after every change. Add a check there for every bug fixed or
   feature added, and extend the mock backup if needed.
 
