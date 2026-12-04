@@ -11,6 +11,35 @@ with a "what's new since last time" report.
 No third-party software, no cloud service, Python standard library only. (On Mac and Linux, one optional add-on
 makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-previews).)
 
+## Features
+
+**Browse and search**
+- [All conversations](#all-conversations): one start page, people first, sortable and filterable
+- [Conversation transcripts](#conversation-transcripts) with photos, reactions, replies, effects and number changes
+- [Search across every message](#search-across-every-message): words, dates, conversation, sent or received; photo previews; save results as CSV
+- [People vs. automated](#people-vs-automated): verification codes, alerts and businesses kept apart
+
+**Keep everything**
+- [Cumulative archive](#exportsarchive-the-main-view): every message ever exported, photos stored once
+- [Kept after deletion](#kept-after-deletion): messages deleted from the phone stay, labelled
+- [What's new since the last export](#whats-new-since-the-last-export) and the [export history](#export-history)
+- [Each run's folder](#each-runs-folder), with [automatic cleanup](#automatic-cleanup-of-daily-folders) after 30 days
+
+**Reports**
+- [Contact number history](#report-contact-number-history) and [contact summary](#report-contact-summary)
+- [Haven't talked in a while](#report-havent-talked-in-a-while) and [activity over time](#report-activity-over-time)
+- [Attachments](#report-attachments) with thumbnails, including [HEIC photos](#heic-photo-previews)
+- [Link library](#report-link-library), [edited messages](#report-edited-messages) with their earlier text, and [possible spam](#report-possible-spam)
+
+**Evidence**
+- [Legal use guide](#legal-use-guide): step-by-step page with your exports' fingerprints
+- [Using exports as evidence](#using-exports-as-evidence): fingerprints, `--verify`, keeping a run's folder, and the limits
+
+**Running it**
+- [Windows setup](#one-time-setup-windows), [Mac and Linux](#mac-and-linux), [options](#options)
+- [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
+- [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone)
+
 ---
 
 ## Feature tour
@@ -25,79 +54,7 @@ or numbers. Counts show new messages and messages no longer on the phone.
 
 ![All conversations](docs/images/archive-index.png)
 
-### Using exports as evidence
-
-Message exports can matter in legal matters such as custody, employment, harassment or contract
-disputes. The archive's **Legal use guide** page (`Archive\evidence.html`, linked from every page)
-walks through these steps with your own exports, fingerprints and ready-to-paste commands. This tool helps you **find and organise** messages, and it records fingerprints so you
-can show later that an export hasn't been changed. It is not legal advice, and it is not a
-forensic tool. Ask your attorney what they need before relying on it.
-
-### What each run records
-
-Every run writes **`integrity.json`** into its `Messages_*` folder, with:
-
-- the date and time of the export, the computer's name, the phone's name, model, iOS version and
-  device ID, and when the backup was made
-- a **SHA-256 fingerprint** of every file in the run folder (`messages.csv`, the `raw/` database
-  copies, the what's-new report, the summary)
-- fingerprints of the backup files that were read (`sms.db`, the address book, `Manifest.db`,
-  `Info.plist`, `Manifest.plist`), and whether the `raw/` copies were identical to them
-- fingerprints of the archive photos and files this run's messages refer to (also kept in
-  `Archive\attachment_hashes.csv`)
-- the fingerprint of the script itself, so you can show which version made the export
-
-A fingerprint is a 64-character code calculated from a file's exact contents. Changing even one
-character of the file gives a completely different code. At the end of each run the script prints
-the fingerprint of `integrity.json` itself, and the [export history](#export-history) keeps it.
-
-### Checking a folder later
-
-```
-py export_iphone_messages.py --verify "exports\Messages_2026-12-04_113743"
-```
-
-It recalculates every fingerprint and lists any file that is **CHANGED** or **MISSING**:
-
-```
-Checking exports\Messages_2026-12-04_113743
-  Fingerprint of integrity.json: 6ff1c964d2313a92...
-  At export time, raw/sms.db was identical to the backup file.
-  15 file(s) unchanged, 0 changed, 0 missing.
-  RESULT: every file matches its recorded fingerprint.
-```
-
-Anyone can also check a single file without this script: in PowerShell,
-`Get-FileHash "raw\sms.db"` (SHA-256 is the default), or on a Mac, `shasum -a 256 raw/sms.db`.
-Compare the result with the value in `integrity.json`.
-
-### Keeping a run's folder
-
-Daily folders are deleted after 30 days. To keep one for good, create an empty file named **`KEEP`**
-inside it: in File Explorer, right-click inside the folder, choose **New > Text Document**, and name
-it `KEEP` (a hidden `.txt` ending is fine). The cleanup never deletes a folder that has one. You can also copy the
-whole folder somewhere safe, such as a USB drive. Fingerprints don't depend on where the files are.
-
-### Making it stronger
-
-A fingerprint proves the files haven't changed **since it was recorded**. It doesn't prove when it
-was recorded, because whoever controls the computer could redo the export. To pin down the date,
-send the run's fingerprint (the last lines of the output, or the `integrity_sha256` column in
-`Archive\history.csv`) to someone else right away, for example by email to your attorney or to
-yourself at a different provider. Their copy is independent proof that those exact files existed
-by then.
-
-### What it can't show
-
-- Messages deleted from the phone before a backup was made were never exported. The archive only
-  keeps what it has seen.
-- An unsent message keeps no text, and edit history is only what the phone kept.
-- Photos that live only in iCloud aren't in the backup. They're listed by name only.
-- The HTML pages and CSV files are readable copies made from the database. The strongest record
-  is the `raw\sms.db` copy, together with its fingerprint and the fact that it matched the backup.
-- A court or the other side may still ask for a forensic extraction made directly from the phone.
-
-## People vs. automated
+### People vs. automated
 
 Verification codes, alerts, toll-free numbers, sender IDs and system numbers are kept apart from
 people. Tick **Show automated** to see them. A conversation can be moved either way in
@@ -519,6 +476,78 @@ only contains what was in the **last backup**. Keep backups current by connectin
 regularly, or turn on **Show this iPhone when on Wi-Fi** in Apple Devices so the phone can sync
 over Wi-Fi while the app is running. Each export's summary warns when the backup is more than a
 day old. If nothing changed, the run simply reports no new messages.
+
+## Using exports as evidence
+
+Message exports can matter in legal matters such as custody, employment, harassment or contract
+disputes. The archive's **Legal use guide** page (`Archive\evidence.html`, linked from every page)
+walks through these steps with your own exports, fingerprints and ready-to-paste commands. This tool helps you **find and organise** messages, and it records fingerprints so you
+can show later that an export hasn't been changed. It is not legal advice, and it is not a
+forensic tool. Ask your attorney what they need before relying on it.
+
+### What each run records
+
+Every run writes **`integrity.json`** into its `Messages_*` folder, with:
+
+- the date and time of the export, the computer's name, the phone's name, model, iOS version and
+  device ID, and when the backup was made
+- a **SHA-256 fingerprint** of every file in the run folder (`messages.csv`, the `raw/` database
+  copies, the what's-new report, the summary)
+- fingerprints of the backup files that were read (`sms.db`, the address book, `Manifest.db`,
+  `Info.plist`, `Manifest.plist`), and whether the `raw/` copies were identical to them
+- fingerprints of the archive photos and files this run's messages refer to (also kept in
+  `Archive\attachment_hashes.csv`)
+- the fingerprint of the script itself, so you can show which version made the export
+
+A fingerprint is a 64-character code calculated from a file's exact contents. Changing even one
+character of the file gives a completely different code. At the end of each run the script prints
+the fingerprint of `integrity.json` itself, and the [export history](#export-history) keeps it.
+
+### Checking a folder later
+
+```
+py export_iphone_messages.py --verify "exports\Messages_2026-12-04_113743"
+```
+
+It recalculates every fingerprint and lists any file that is **CHANGED** or **MISSING**:
+
+```
+Checking exports\Messages_2026-12-04_113743
+  Fingerprint of integrity.json: 6ff1c964d2313a92...
+  At export time, raw/sms.db was identical to the backup file.
+  15 file(s) unchanged, 0 changed, 0 missing.
+  RESULT: every file matches its recorded fingerprint.
+```
+
+Anyone can also check a single file without this script: in PowerShell,
+`Get-FileHash "raw\sms.db"` (SHA-256 is the default), or on a Mac, `shasum -a 256 raw/sms.db`.
+Compare the result with the value in `integrity.json`.
+
+### Keeping a run's folder
+
+Daily folders are deleted after 30 days. To keep one for good, create an empty file named **`KEEP`**
+inside it: in File Explorer, right-click inside the folder, choose **New > Text Document**, and name
+it `KEEP` (a hidden `.txt` ending is fine). The cleanup never deletes a folder that has one. You can also copy the
+whole folder somewhere safe, such as a USB drive. Fingerprints don't depend on where the files are.
+
+### Making it stronger
+
+A fingerprint proves the files haven't changed **since it was recorded**. It doesn't prove when it
+was recorded, because whoever controls the computer could redo the export. To pin down the date,
+send the run's fingerprint (the last lines of the output, or the `integrity_sha256` column in
+`Archive\history.csv`) to someone else right away, for example by email to your attorney or to
+yourself at a different provider. Their copy is independent proof that those exact files existed
+by then.
+
+### What it can't show
+
+- Messages deleted from the phone before a backup was made were never exported. The archive only
+  keeps what it has seen.
+- An unsent message keeps no text, and edit history is only what the phone kept.
+- Photos that live only in iCloud aren't in the backup. They're listed by name only.
+- The HTML pages and CSV files are readable copies made from the database. The strongest record
+  is the `raw\sms.db` copy, together with its fingerprint and the fact that it matched the backup.
+- A court or the other side may still ask for a forensic extraction made directly from the phone.
 
 ## People vs. automated
 
