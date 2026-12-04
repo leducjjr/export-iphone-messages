@@ -428,7 +428,14 @@ table.sortable th.asc::after{content:" \\25B2";font-size:10px}table.sortable th.
 .filterbar label{font-size:13px;color:#444;white-space:nowrap}
 .banner{background:#fff;border-left:4px solid #ff9f0a;padding:8px 12px;margin:10px 0;font-size:14px}
 .banner:empty{display:none}mark{background:#ffe27a;color:inherit;padding:0 1px}
-.small{font-size:12px;color:#666}.thumb{max-width:64px;max-height:48px;border-radius:4px;vertical-align:middle;margin-right:6px}
+.small{font-size:12px;color:#666}.thumb{width:72px;height:54px;object-fit:cover;border-radius:6px;display:block;background:#e5e5ea}
+td.pv{width:76px;padding:4px 6px}td.pv a{display:block;position:relative;text-decoration:none}
+.tile{display:flex;align-items:center;justify-content:center;width:72px;height:54px;border-radius:6px;background:#e5e5ea;
+color:#555;font-size:11px;font-weight:600}.vid .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:10px;display:flex;align-items:center;
+justify-content:center}.kind{font-size:12px;padding:1px 7px;border-radius:9px;background:#eee;white-space:nowrap}
+.k-Photo{background:#dbeafe;color:#1d4ed8}.k-Video{background:#fde4d4;color:#b4471a}.k-Voice{background:#e0f2e9;color:#0a6b3d}
+table.atts td{vertical-align:middle}td.why{min-width:170px}
 .chips{line-height:2}.chip{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:12px;padding:0 9px;
 font-size:12px;text-decoration:none;color:#333;margin:0 2px}.chip b{color:#0a84ff;font-weight:600}
 .filterbar select{font-size:13px;padding:5px;border:1px solid #ccc;border-radius:6px}.wide{overflow-x:auto}.wide td,.wide th{white-space:nowrap}
@@ -1258,7 +1265,7 @@ window.esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c
 URL_RE = re.compile(r"""(?:https?://|www\.)[^\s<>"']+""", re.I)
 ATT_KINDS = {"Photo": {".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".dng"},
              "Video": {".mov", ".mp4", ".m4v", ".avi", ".3gp"},
-             "Audio": {".m4a", ".caf", ".amr", ".mp3", ".wav", ".aac", ".opus"},
+             "Voice/Audio": {".m4a", ".caf", ".amr", ".mp3", ".wav", ".aac", ".opus"},
              "Document": {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".csv", ".pages",
                           ".numbers", ".key", ".rtf", ".zip"},
              "Contact card": {".vcf"}, "Location": {".loc.vcf"}}
@@ -1268,6 +1275,10 @@ def attachment_kind(name):
     n = (name or "").lower()
     if n.endswith(".loc.vcf"):
         return "Location"
+    if n.endswith(".pluginpayloadattachment"):
+        return "Link preview"           # image/data iOS saves for a shared link's preview card
+    if n.endswith(".heics"):
+        return "Sticker"
     ext = os.path.splitext(n)[1]
     for kind, exts in ATT_KINDS.items():
         if ext in exts:
@@ -1667,23 +1678,44 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
             "</option><option value='icloud'>Only in iCloud</option></select>"
             "<select id='ac'><option value='people' selected>People</option><option value='automated'>Automated"
             "</option><option value=''>Everything</option></select>"
-            "<label><input type='checkbox' id='at'> Thumbnails</label></div><p id='ast' class='small'></p>"
-            "<div class='wide'><table id='atab' class='sortable'><thead><tr><th>Date</th><th>Conversation</th><th>From</th>"
-            "<th>File</th><th>Type</th><th>Status</th></tr></thead><tbody></tbody></table></div>"
+            "<label><input type='checkbox' id='at' checked> Previews</label></div><p id='ast' class='small'></p>"
+            "<table id='atab' class='sortable atts'><thead><tr><th>Preview</th><th>Date</th><th>Type</th><th>Conversation</th>"
+            "<th>From</th><th>File</th><th>Status</th></tr></thead><tbody></tbody></table>"
             f"<script>window.ATT={json.dumps(att_rows, ensure_ascii=False, separators=(',', ':'))};</script>")
     att_js = DATATABLE_JS + r"""
-(function(){var $=function(i){return document.getElementById(i);}, IMG=/\.(jpe?g|png|gif|webp|bmp)$/i;
+(function(){var $=function(i){return document.getElementById(i);},
+ IMG=/\.(jpe?g|png|gif|webp|bmp|avif)$/i, VID=/\.(mp4|m4v|mov|webm)$/i;
+ function href(r){return esc(encodeURI(r[6]));}
+ function tile(r,label){var inner='<span class="tile">'+esc(label)+'</span>';
+   return r[6]?'<a href="'+href(r)+'" title="Open '+esc(r[3])+'">'+inner+'</a>':inner;}
+ function preview(r){
+   if(!$('at').checked) return '';
+   if(!r[6]) return tile(r,'iCloud');
+   if(IMG.test(r[6])||r[4]==='Link preview') return '<a href="'+href(r)+'" title="Open '+esc(r[3])+'"><img src="'+href(r)+'" loading="lazy" class="thumb" '+
+     'onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'tile\',textContent:\'Image\'}))"></a>';
+   if(VID.test(r[6])) return '<a href="'+href(r)+'" class="vid" title="Play '+esc(r[3])+'"><video data-src="'+href(r)+'#t=0.5" '+
+     'muted playsinline preload="none" class="thumb"></video><span class="play">&#9654;</span></a>';
+   var ext=(r[3].split('.').pop()||'file').toUpperCase(); return tile(r, ext.length>6?r[4]:ext);
+ }
+ var io=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){
+   if(e.isIntersecting){var v=e.target;io.unobserve(v);v.preload='metadata';v.src=v.dataset.src;
+     v.onerror=function(){var t=document.createElement('span');t.className='tile';t.textContent='\u25B6 Video';
+       var pl=v.parentNode&&v.parentNode.querySelector('.play'); if(pl)pl.remove(); v.replaceWith(t);};}});},
+   {rootMargin:'300px'}):null;
+ function shortName(n){return n.length>42?n.slice(0,20)+'…'+n.slice(-18):n;}
  makeTable({rows:ATT, table:$('atab'), status:$('ast'), sortI:0, asc:false,
-  cols:[{i:0,desc:true},{i:1},{i:2},{i:3},{i:4},{i:5}],
+  cols:[{i:0,desc:true},{i:0,desc:true},{i:4},{i:1},{i:2},{i:3},{i:5}],
   inputs:[$('af'),$('ak'),$('as'),$('ac'),$('at')],
   keep:function(r){var q=$('af').value.toLowerCase();
     return (!$('ak').value||r[4]===$('ak').value)&&(!$('as').value||r[5]===$('as').value)&&(!$('ac').value||r[9]===$('ac').value)&&
       (!q||(r[3]+' '+r[1]+' '+r[2]).toLowerCase().indexOf(q)>=0);},
-  render:function(r){var file=r[6]?'<a href="'+esc(encodeURI(r[6]))+'">'+esc(r[3])+'</a>':esc(r[3]);
-    var th=($('at').checked&&r[6]&&IMG.test(r[6]))?'<img src="'+esc(encodeURI(r[6]))+'" loading="lazy" class="thumb">':'';
-    return '<tr><td class="dt"><a href="'+esc(encodeURI(r[7]))+'#'+esc(r[8])+'">'+esc(r[0])+'</a></td><td>'+esc(r[1])+
-      '</td><td>'+esc(r[2])+'</td><td>'+th+file+'</td><td>'+esc(r[4])+'</td><td>'+
-      (r[5]==='archive'?'saved':'<span class="small">only in iCloud</span>')+(r[10]?' <span class="gonetag">gone from phone</span>':'')+'</td></tr>';}});
+  render:function(r){var name='<span title="'+esc(r[3])+'">'+esc(shortName(r[3]))+'</span>';
+    var file=r[6]?'<a href="'+href(r)+'">'+name+'</a>':name;
+    return '<tr><td class="pv">'+preview(r)+'</td><td class="dt"><a href="'+esc(encodeURI(r[7]))+'#'+esc(r[8])+'">'+esc(r[0])+
+      '</a></td><td><span class="kind k-'+esc(r[4].split('/')[0].replace(/ /g,''))+'">'+esc(r[4])+'</span></td><td>'+esc(r[1])+
+      '</td><td>'+esc(r[2])+'</td><td>'+file+'</td><td>'+
+      (r[5]==='archive'?'saved':'<span class="small">only in iCloud</span>')+(r[10]?' <span class="gonetag">gone from phone</span>':'')+'</td></tr>';},
+  after:function(){ if(io) document.querySelectorAll('#atab video[data-src]').forEach(function(v){io.observe(v);}); }});
 })();"""
     write_file(site / "attachments.html", report_page(
         "Attachments",
@@ -1786,7 +1818,7 @@ def build_reports(site, recs, conv_rows, convs, contacts, b):
          "<th class='n'>Messages</th><th>Last</th><th>What they sent</th></tr></thead><tbody>"]
     for r in spam:
         h.append(f"<tr data-score='{r['score']}'><td><a href='{E(r['_file'])}#{E(r['_guid'])}'>{E(r['sender'])}</a></td>"
-                 f"<td class='n'>{r['score']}</td><td class='small'>{E(r['why'])}</td><td class='n'>{r['messages']}</td>"
+                 f"<td class='n'>{r['score']}</td><td class='small why'>{E(r['why'])}</td><td class='n'>{r['messages']}</td>"
                  f"<td class='dt'>{r['last']}</td><td class='small'>{E(r['sample'])}</td></tr>")
     h.append("</tbody></table><p class='small'>To stop a sender on the iPhone: open the conversation, tap the name or "
              "number at the top, then <b>Block Caller</b>, or use <b>Report Junk</b> below an unknown sender&rsquo;s message. "

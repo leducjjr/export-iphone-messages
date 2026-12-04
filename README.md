@@ -87,9 +87,11 @@ table. Hover for numbers, and pick one conversation to see just that person or g
 
 ### Report: attachments
 
-Every photo, video, voice message and file, with its date, conversation and sender. Filter by
-type, by saved vs. iCloud-only, or by name, and tick **Thumbnails** to preview photos. iCloud-only
-items keep their name and date so they can be matched to iCloud for Windows.
+Every photo, video, voice message, link preview and file, with a clickable preview, its type,
+date, conversation and sender. Filter by type, by saved vs. iCloud-only, or by name. Photos show a
+thumbnail and videos their first frame (loaded as you scroll). Formats the browser can't display,
+such as HEIC photos in Firefox or some iPhone videos, show a labelled tile that still opens the
+file. iCloud-only items keep their name and date so they can be matched to iCloud for Windows.
 
 ![Attachments](docs/images/attachments.png)
 

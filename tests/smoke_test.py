@@ -173,7 +173,10 @@ def main():
           "history links to each run's folder and what's new")
 
     atts = read_csv(archive / "attachments.csv")
-    check(len(atts) == 2, f"attachment index lists both attachments (got {len(atts)})")
+    check(len(atts) == 4, f"attachment index lists all 4 attachments (got {len(atts)})")
+    types = {r["file_name"].rsplit(".", 1)[-1].lower(): r["type"] for r in atts}
+    check(types.get("mov") == "Video" and types.get("pluginpayloadattachment") == "Link preview",
+          f"video and link-preview types detected ({types})")
     st = {r["file_name"]: r for r in atts}
     check(st.get("IMG_0001.JPG", {}).get("status") == "saved in archive" and
           (archive / st["IMG_0001.JPG"]["archive_path"]).exists(), "saved attachment linked to its archive file")

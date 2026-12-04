@@ -99,6 +99,10 @@ User-facing documentation: `README.md`. Database quirks: `docs/sms-db-notes.md`.
    `archive.db`; `backfill_runs` adds folders it doesn't know (runs **before** cleanup so nothing is
    missed; a folder without `export_summary.json` is logged as incomplete); `build_history_page`
    writes `history.html/.csv` after the summary is written.
+   **Attachments page**: Preview column first (img for jpg/png/gif/webp and link previews; `<video>`
+   first frame loaded lazily by an IntersectionObserver; labelled tile when the browser can't
+   decode, e.g. HEIC or HEVC). `attachment_kind` adds "Link preview" (`.pluginPayloadAttachment`)
+   and "Sticker" (`.heics`).
    **Large lists** (`attachments.html`, `links.html`) embed their rows as JSON and render with the
    shared `DATATABLE_JS` (`makeTable`: filters, sortable headers, first 500 matches), like search.
    `spam.html` candidates = 1:1, not a saved contact, never replied, not a short code or sender ID;

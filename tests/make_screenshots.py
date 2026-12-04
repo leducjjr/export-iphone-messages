@@ -75,8 +75,8 @@ def main():
         print("wrote", IMAGES / "automated.png")
         shot((latest / "index.html").as_uri(), "daily-folder.png", 300)
         shot((arch / "history.html").as_uri(), "export-history.png", 330)
-        shot((arch / "attachments.html").as_uri(), "attachments.png", 520,
-             before=lambda: pg.click("#at"))
+        shot((arch / "attachments.html").as_uri(), "attachments.png", 620,
+             before=lambda: pg.wait_for_timeout(800))
         shot((arch / "links.html").as_uri(), "links.png", 560)
         shot((arch / "spam.html").as_uri(), "spam.png", 360)
         b.close()
