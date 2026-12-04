@@ -327,6 +327,10 @@ def main():
         w.writeheader()
         w.writerows(rows)
     (exports / "Notes").mkdir()                               # unrelated folder must be left alone
+    kept = exports / "Messages_2019-01-01_120000"             # old, but marked KEEP (e.g. evidence)
+    kept.mkdir()
+    shutil.copy2(src_csv, kept / "messages.csv")
+    (kept / "KEEP").write_text("", encoding="utf-8")
     time.sleep(1.1)
     fifth = run(backup, exports)
     summ = json.loads((fifth / "export_summary.json").read_text(encoding="utf-8"))
@@ -335,6 +339,7 @@ def main():
     check(len(summ["old_daily_folders_deleted"]) == 7, f"7 old folders deleted (got {len(summ['old_daily_folders_deleted'])})")
     check(olds[-1].exists(), "newest 5 daily folders always kept, even if old")
     check(odd.exists(), "folder with a message missing from the archive is kept")
+    check(kept.exists(), "a daily folder containing a KEEP file is never cleaned up")
     check(any("only-here" not in w and "not in the archive" in w for w in summ["warnings"]), "kept folder reported")
     check((exports / "Notes").exists() and (exports / "Archive").exists(), "archive and other folders untouched")
     check(fifth.exists() and third.exists(), "recent daily folders kept")
@@ -345,6 +350,39 @@ def main():
     check(hist.get(fifth.name, {}).get("new_messages") == "0", "run with nothing new shows 0")
     check("no new messages" in (archive / "index.html").read_text(encoding="utf-8"),
           "index banner says 'no new messages' when nothing changed")
+
+    print("== integrity fingerprints")
+    import hashlib
+    def sha(p):
+        return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    man = json.loads((second / "integrity.json").read_text(encoding="utf-8"))
+    listed = {f["file"]: f for f in man["run_folder_files"]}
+    check({"messages.csv", "raw/sms.db", "export_summary.json"} <= set(listed), "integrity.json lists the run's files")
+    check(all(sha(second / f) == v["sha256"] for f, v in listed.items()), "every recorded fingerprint is correct")
+    check(man["raw_copies"].get("raw/sms.db") == "identical to the backup file", "raw sms.db copy matches the backup file")
+    check(any(s["role"] == "Manifest.db" for s in man["backup_source_files"]), "backup files that were read are fingerprinted")
+    check(man["archive_attachments"] and all(sha((second / a["file"]).resolve()) == a["sha256"]
+                                             for a in man["archive_attachments"]), "the run's archive attachments are fingerprinted")
+    check(man["tool"]["sha256"] == sha(REPO / "export_iphone_messages.py"), "the script's own fingerprint is recorded")
+    hist = {r["folder"]: r for r in read_csv(archive / "history.csv")}
+    check(hist[second.name]["integrity_sha256"] == sha(second / "integrity.json"),
+          "export history records the fingerprint of integrity.json")
+    ah = read_csv(archive / "attachment_hashes.csv")
+    check(len(ah) == len({r["path"] for r in ah}) and ah, "attachment fingerprints are kept once each")
+    def verify(folder):
+        return subprocess.run([sys.executable, str(REPO / "export_iphone_messages.py"), "--verify", str(folder)],
+                              capture_output=True, text=True, encoding="utf-8")
+    res = verify(second)
+    check(res.returncode == 0 and "every file matches" in res.stdout, "--verify passes on an untouched run folder")
+    tamper = exports / "Messages_2000-01-01_000000"            # a copy, so the real folders stay untouched
+    shutil.copytree(second, tamper)
+    (tamper / "messages.csv").write_text((tamper / "messages.csv").read_text(encoding="utf-8-sig") + "x\n", encoding="utf-8")
+    (tamper / "whats_new.csv").unlink()
+    res = verify(tamper)
+    check(res.returncode == 1 and "CHANGED  messages.csv" in res.stdout and "MISSING  whats_new.csv" in res.stdout,
+          "--verify reports a changed file and a missing file")
+    shutil.rmtree(tamper)
+    check(verify(WORK).returncode == 1, "--verify on a folder without integrity.json fails clearly")
 
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))

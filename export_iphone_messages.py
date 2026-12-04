@@ -28,9 +28,11 @@ Usage examples (Windows):
 import argparse
 import csv
 import datetime as dt
+import hashlib
 import html
 import json
 import os
+import platform
 import plistlib
 import re
 import shutil
@@ -945,6 +947,9 @@ def _rm_readonly(func, path, _exc):
     func(path)
 
 
+KEEP_MARKER = "KEEP"
+
+
 def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
     """
     Delete Messages_* folders older than keep_days (by the date in the folder name, not file times,
@@ -960,6 +965,8 @@ def cleanup_daily_folders(root, current, archive, keep_days, min_keep=5):
     deleted, kept_back = [], []
     for d in folders:
         if d in protected or DAILY_RE.match(d.name).group(1) >= cutoff:
+            continue
+        if (d / KEEP_MARKER).exists():                # kept on purpose (e.g. evidence): never cleaned up
             continue
         missing = 0
         if (d / "messages.csv").exists():
@@ -996,7 +1003,129 @@ def backfill_runs(archive, root):
             summary = json.loads((d / "export_summary.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             summary = {"incomplete": True}
+        if (d / INTEGRITY_FILE).exists() and not summary.get("integrity_sha256"):
+            summary["integrity_sha256"] = sha256_file(d / INTEGRITY_FILE)
         archive.record_run(stamp, summary)
+
+
+# --------------------------------------------------------------------------- integrity fingerprints
+INTEGRITY_FILE = "integrity.json"
+ATT_HASHES = "attachment_hashes.csv"
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def attachment_hashes(site, paths):
+    """
+    SHA-256 of each archive attachment, kept in Archive/attachment_hashes.csv so each file is hashed
+    once (attachments are stored once and never changed). Returns {path: (bytes, sha256)}.
+    """
+    book = site / ATT_HASHES
+    known = {}
+    if book.exists():
+        with open(book, newline="", encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                known[r["path"]] = (int(r["bytes"]), r["sha256"], r["first_hashed"])
+    today = dt.date.today().isoformat()
+    added = 0
+    for rel in paths:
+        p = site / rel
+        if not p.is_file():
+            continue
+        size = p.stat().st_size
+        if rel not in known or known[rel][0] != size:
+            known[rel] = (size, sha256_file(p), known.get(rel, (0, "", today))[2] or today)
+            added += 1
+    if added:
+        write_csv(book, [{"path": k, "bytes": v[0], "sha256": v[1], "first_hashed": v[2]} for k, v in sorted(known.items())])
+    return {k: v[:2] for k, v in known.items()}, added
+
+
+def write_integrity(out, site, b, sources, att_paths):
+    """
+    Write <run folder>/integrity.json: SHA-256 fingerprints of every file in the run folder, of the
+    backup files that were read, and of the archive attachments this run's messages refer to, plus
+    the device and backup details. Returns (fingerprint of integrity.json, attachments newly hashed).
+    Daily folders are never edited afterwards, so every listed file can be checked later with --verify.
+    """
+    files = []
+    for p in sorted(out.rglob("*")):
+        if p.is_file() and p.name != INTEGRITY_FILE:
+            files.append({"file": p.relative_to(out).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)})
+    hashes, added = attachment_hashes(site, sorted(set(att_paths)))
+    atts = [{"file": "../Archive/" + rel, "bytes": hashes[rel][0], "sha256": hashes[rel][1]}
+            for rel in sorted(set(att_paths)) if rel in hashes]
+    src = []
+    for role, p in sources:
+        if p and Path(p).is_file():
+            src.append({"role": role, "path": str(p), "bytes": Path(p).stat().st_size, "sha256": sha256_file(p)})
+    by_name = {f["file"]: f["sha256"] for f in files}
+    raw_match = {}
+    for role, copy in (("sms.db", "raw/sms.db"), ("AddressBook.sqlitedb", "raw/AddressBook.sqlitedb")):
+        orig = next((x["sha256"] for x in src if x["role"] == role), None)
+        if orig and copy in by_name:
+            raw_match[copy] = "identical to the backup file" if by_name[copy] == orig else "DIFFERENT from the backup file"
+    script = Path(__file__).resolve()
+    doc = {
+        "about": "SHA-256 fingerprints recorded when this export ran. Re-check with: "
+                 "py export_iphone_messages.py --verify \"<this folder>\"",
+        "created_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "created_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "computer": platform.node(),
+        "device_name": b["device_name"], "device_model": b.get("product", ""), "ios_version": b["ios"],
+        "device_id": Path(b["path"]).name,
+        "backup_date": b["last_backup"].astimezone().isoformat(timespec="seconds"),
+        "backup_folder": str(b["path"]),
+        "tool": {"file": script.name, "sha256": sha256_file(script)},
+        "raw_copies": raw_match,
+        "backup_source_files": src,
+        "run_folder_files": files,
+        "archive_attachments": atts,
+    }
+    write_file(out / INTEGRITY_FILE, json.dumps(doc, indent=2, ensure_ascii=False))
+    return sha256_file(out / INTEGRITY_FILE), added
+
+
+def verify_folder(folder):
+    """--verify: recompute every fingerprint in <folder>/integrity.json. Returns True if all match."""
+    folder = Path(folder).expanduser()
+    if folder.name == INTEGRITY_FILE:
+        folder = folder.parent
+    man = folder / INTEGRITY_FILE
+    if not man.exists():
+        log(f"No {INTEGRITY_FILE} in {folder} (runs before fingerprints were added don't have one).")
+        return False
+    doc = json.loads(man.read_text(encoding="utf-8"))
+    log(f"Checking {folder}")
+    log(f"  Fingerprint of {INTEGRITY_FILE}: {sha256_file(man)}")
+    log(f"  Recorded {doc.get('created_at')} on {doc.get('computer')}; {doc.get('device_name')} "
+        f"(iOS {doc.get('ios_version')}), backup made {doc.get('backup_date')}")
+    ok = changed = missing = 0
+    for group in ("run_folder_files", "archive_attachments"):
+        for f in doc.get(group, []):
+            p = (folder / f["file"]).resolve()
+            if not p.is_file():
+                missing += 1
+                log(f"  MISSING  {f['file']}")
+            elif sha256_file(p) != f["sha256"]:
+                changed += 1
+                log(f"  CHANGED  {f['file']}")
+            else:
+                ok += 1
+    for copy, state in (doc.get("raw_copies") or {}).items():
+        log(f"  At export time, {copy} was {state}.")
+    log(f"  {ok:,} file(s) unchanged, {changed:,} changed, {missing:,} missing.")
+    if changed or missing:
+        log("  RESULT: some files differ from when they were exported.")
+        return False
+    log("  RESULT: every file matches its recorded fingerprint.")
+    return True
 
 
 def build_history_page(site, archive, root):
@@ -1022,9 +1151,9 @@ def build_history_page(site, archive, root):
             "archive_total": sm.get("archive_messages", ""),
             "attachments_added": sm.get("attachments_copied", ""),
             "old_folders_deleted": len(sm.get("old_daily_folders_deleted") or []),
-            "warnings": len(warnings), "_warn_text": "\n".join(warnings), "_exists": exists,
+            "warnings": len(warnings), "integrity_sha256": sm.get("integrity_sha256") or "", "_warn_text": "\n".join(warnings), "_exists": exists,
             "_has_wn": exists and (folder / "whats_new.html").exists(),
-            "_same_backup": False})
+            "_same_backup": False, "_fp": sm.get("integrity_sha256") or ""})
     # flag runs that re-read a backup already exported (the phone wasn't backed up in between)
     for newer, older in zip(rows, rows[1:]):
         if newer["backup_made"] and newer["backup_made"] == older["backup_made"]:
@@ -1055,7 +1184,9 @@ def build_history_page(site, archive, root):
             status += f" <span class='small' title='{E(r['_warn_text'])}'>&middot; {r['warnings']} warning(s)</span>"
         links = (f"<a href='{E(link)}whats_new.html'>what&rsquo;s new</a> &middot; "
                  f"<a href='{E(link)}export_summary.txt'>summary</a> &middot; "
-                 f"<a href='{E(link)}messages.csv'>CSV</a>") if r["_exists"] and r["status"] == "ok" else ""
+                 f"<a href='{E(link)}messages.csv'>CSV</a>"
+                 + (f" &middot; <a href='{E(link)}{INTEGRITY_FILE}' title='SHA-256 of {INTEGRITY_FILE}: "
+                    f"{E(r['_fp'])}'>fingerprints</a>" if r["_fp"] else "")) if r["_exists"] and r["status"] == "ok" else ""
         h.append(f"<tr><td class='dt'>{exp}</td><td class='dt'>{backup}</td><td class='n'>{num(r['messages_on_phone'])}</td>"
                  f"<td class='n'>{new}</td><td class='n'>{num(r['new_conversations'])}</td>"
                  f"<td class='n'>{num(r['number_changes'])}</td><td class='n'>{num(r['no_longer_on_phone'])}</td>"
@@ -2611,18 +2742,34 @@ def run_export(args):
     }
     summary["run_seconds"] = round(time_module.time() - started, 1)
     write_file(out / "export_summary.json", json.dumps(summary, indent=2, ensure_ascii=False))
+    lines = [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in summary.items() if k != "warnings"]
+    lines += ["", "Warnings:"] + [f"  - {w}" for w in warnings] if warnings else []
+    (out / "export_summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    # ---- fingerprints of everything this run produced and read (the run folder is never edited later)
+    fingerprint = ""
+    try:
+        sources = [("sms.db", sms_src), ("AddressBook.sqlitedb", ab_src),
+                   ("Manifest.db", Path(b["path"]) / "Manifest.db"), ("Info.plist", Path(b["path"]) / "Info.plist"),
+                   ("Manifest.plist", Path(b["path"]) / "Manifest.plist")]
+        att_paths = [a["path"] for r in records for a in r["_atts"] if a.get("path")]
+        fingerprint, hashed = write_integrity(out, archive_dir, b, sources, att_paths)
+        if hashed:
+            log(f"  Fingerprinted {hashed:,} new attachment(s).")
+    except OSError as e:
+        warnings.append(f"Could not write {INTEGRITY_FILE}: {e}")
+    summary["integrity_sha256"] = fingerprint
     archive.record_run(out.name.replace("Messages_", ""), summary)
     try:
         build_history_page(archive_dir, archive, out.parent)
     except OSError as e:
         log(f"  ! Could not update the export history page: {e}")
-    lines = [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in summary.items() if k != "warnings"]
-    lines += ["", "Warnings:"] + [f"  - {w}" for w in warnings] if warnings else []
-    (out / "export_summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     log(f"Done: {len(records)} messages in {len(conv_rows)} conversations, {copied_atts} attachments copied.")
     for w in warnings:
         log(f"  ! {w}")
+    if fingerprint:
+        log(f"Fingerprint of this run ({out / INTEGRITY_FILE}): {fingerprint}")
     log(f"Open: {archive_dir / 'index.html'}")
 
 
@@ -2640,6 +2787,8 @@ def main():
     p.add_argument("--no-thumbnails", action="store_true",
                    help="Don't make JPEG thumbnails for HEIC photos (only used if pillow-heif is installed)")
     p.add_argument("--list-backups", action="store_true", help="List backups found and exit")
+    p.add_argument("--verify", metavar="FOLDER",
+                   help="Check a Messages_* folder against its integrity.json fingerprints, then exit")
     p.add_argument("--categories", default=str(Path(__file__).resolve().parent / "conversation_categories.csv"),
                    help="CSV of category overrides (columns: match, category). Default: next to this script")
     p.add_argument("--no-compare", action="store_true", help="Don't compare with the previous export")
@@ -2648,7 +2797,10 @@ def main():
                         "The newest 5 are always kept, and the archive keeps every message.")
     p.add_argument("--scheduled", action="store_true",
                    help="Used by the .bat when run from Task Scheduler (no pause at the end)")
-    run_export(p.parse_args())
+    args = p.parse_args()
+    if args.verify:
+        sys.exit(0 if verify_folder(args.verify) else 1)
+    run_export(args)
 
 
 if __name__ == "__main__":

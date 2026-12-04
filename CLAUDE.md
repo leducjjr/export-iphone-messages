@@ -57,8 +57,8 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   only ever flips `on_phone`. If `archive.db` is missing, `seed_archive` rebuilds it from the
   `Messages_*` folders' `messages.csv` (oldest first), including folders made by early versions
   (photos inside the folder, missing columns, 1708 placeholder rows).
-- Cleanup must never delete the `Archive` folder, the current run's folder, or anything not named
-  like a daily folder. Every safeguard has a smoke-test check.
+- Cleanup must never delete the `Archive` folder, the current run's folder, a folder with a `KEEP`
+  file, or anything not named like a daily folder. Every safeguard has a smoke-test check.
 - `Archive/conversations/` pages are overwritten every run and pages for conversations that no
   longer exist are removed. **Never `rmtree` a folder inside the archive**: on Windows, OneDrive
   or an open Explorer or browser window locks it (WinError 5). All archive writes go through
@@ -121,6 +121,14 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    `decode_edit_history`, original first; the archive keeps `_edits` it already has). Transcripts
    show a `<details class='eh'>` with the earlier versions.
    Reports are listed in `REPORTS` (nav on every report page and the index).
+8c. **Integrity**: `write_integrity` writes `<run>/integrity.json` after the summary (SHA-256 of every
+   run-folder file, the backup source files read, the run's archive attachments via
+   `attachment_hashes` (cached in `Archive/attachment_hashes.csv`, hashed once), the script itself,
+   and whether `raw/` copies match the backup). Its own SHA-256 goes into the run's `runs` row as
+   `integrity_sha256` (`backfill_runs` recomputes it after an archive rebuild) and the history page.
+   `--verify FOLDER` (`verify_folder`) recomputes everything, exit 1 on any change. A run folder
+   containing a `KEEP` file is never cleaned up. README "Using exports as evidence" explains it for
+   users; keep it accurate and never overstate what the fingerprints prove.
 9. **build_whats_new**: diff against the previous `Messages_*` folder by `guid`. Writes
    `whats_new.csv` and returns page HTML, the index banner and per-conversation new counts. Links
    use `link_prefix='../Archive/'`.
