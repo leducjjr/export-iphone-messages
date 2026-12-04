@@ -410,6 +410,24 @@ def main():
     shutil.rmtree(tamper)
     check(verify(WORK).returncode == 1, "--verify on a folder without integrity.json fails clearly")
 
+    print("== encrypted backup")
+    import plistlib
+    enc = WORK / "encrypted_backup" / backup.name
+    shutil.copytree(backup, enc)
+    mp = enc / "Manifest.plist"
+    man_pl = plistlib.loads(mp.read_bytes()) if mp.exists() else {}
+    man_pl["IsEncrypted"] = True
+    mp.write_bytes(plistlib.dumps(man_pl))
+    before_db = (archive / "archive.db").read_bytes()
+    res = subprocess.run([sys.executable, str(REPO / "export_iphone_messages.py"), "--backup", str(enc),
+                          "--output-root", str(exports)], capture_output=True, text=True, encoding="utf-8")
+    check(res.returncode != 0 and "#encrypted-backups" in res.stderr and "archive is safe" in res.stderr,
+          "an encrypted backup stops with a clear message that points to the README")
+    check((archive / "archive.db").read_bytes() == before_db, "an encrypted backup leaves the archive untouched")
+    for d in sorted(exports.glob("Messages_*")):            # the stopped run's empty folder isn't a real export
+        if not (d / "export_summary.json").exists() and not (d / "messages.csv").exists():
+            shutil.rmtree(d)
+
     print("== installers")
     ps1 = (REPO / "install.ps1").read_text(encoding="utf-8")
     check(all(ord(c) < 128 for c in ps1), "install.ps1 is plain ASCII (Windows PowerShell 5.1 reads it safely)")

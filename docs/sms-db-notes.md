@@ -17,6 +17,8 @@ version, so the exporter checks which columns exist (`PRAGMA table_info`) before
 - Attachments: domain `MediaDomain`, `Library/SMS/Attachments/…`. In `attachment.filename` they
   appear as `~/Library/SMS/Attachments/…`.
 - `Manifest.plist` → `IsEncrypted`. An encrypted backup's Manifest.db can't be read without the password.
+  Apple Devices/Finder keep one backup per device (`Backup/<UDID>/`), so turning encryption on replaces
+  the unencrypted backup. README "Encrypted backups" explains keeping an encrypted copy outside `Backup/`.
 - `Info.plist` → `Device Name`, `Product Version`, `Last Backup Date`.
 
 ## Tables used

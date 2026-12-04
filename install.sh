@@ -68,7 +68,8 @@ cat <<EOF
 
 Done. Next:
   1. Back up the iPhone to this computer with encryption OFF
-     (Mac: Finder; Linux: idevicebackup2, see the README).
+     (Mac: Finder; Linux: idevicebackup2, see the README). To keep an encrypted
+     backup too, see: https://github.com/leducjjr/export_iphone_messages#encrypted-backups
   2. Run the export:  "$DIR/export_iphone_messages.sh"
   3. Open:            "$DIR/exports/index.html"
 To update later, run the same install command again.

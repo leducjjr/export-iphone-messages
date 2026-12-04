@@ -216,7 +216,9 @@ if ($list -match 'unencrypted') {
         if (Test-Path $index) { Start-Process $index }
     }
 } elseif ($list -cmatch 'ENCRYPTED') {
-    Say 'The iPhone backup is encrypted. In Apple Devices, turn off "Encrypt local backup", back up again, then run the export.' Yellow
+    Say ('The iPhone backup is encrypted, and this tool can only read unencrypted backups. In Apple Devices, untick ' +
+         '"Encrypt local backup", click Back Up Now, then run the export. To keep an encrypted backup as well, see ' +
+         'https://github.com/leducjjr/export_iphone_messages#encrypted-backups') Yellow
 } else {
     Say ('No iPhone backup yet. Connect the iPhone, open Apple Devices, choose "Back up all of the data on your ' +
          'iPhone to this PC" with encryption OFF, and click Back Up Now. Then use the "Export iPhone Messages" shortcut.') Yellow

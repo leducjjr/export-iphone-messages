@@ -2755,8 +2755,11 @@ def run_export(args):
     log(f"Using backup: {b['device_name']} (iOS {b['ios']}), made "
         f"{b['last_backup'].astimezone():%Y-%m-%d %H:%M}\n  {b['path']}")
     if b["encrypted"]:
-        sys.exit("This backup is encrypted. Turn off 'Encrypt local backup' in Apple Devices and "
-                 "make a new backup, or decrypt it first.")
+        sys.exit("This backup is encrypted, and the script can only read unencrypted backups.\n"
+                 "  Your archive is safe; nothing new was added. To continue: in Apple Devices (Finder on a Mac),\n"
+                 "  untick 'Encrypt local backup' and click Back Up Now, then run the export again.\n"
+                 "  To keep an encrypted backup as well, see 'Encrypted backups' in the README:\n"
+                 "  https://github.com/leducjjr/export_iphone_messages#encrypted-backups")
 
     age_days = (dt.datetime.now(dt.timezone.utc) - b["last_backup"]).days
     warnings = []

@@ -42,7 +42,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 **Running it**
 - [Quick install](#quick-install) with one command, or [Windows setup](#one-time-setup-windows) by hand, [Mac and Linux](#mac-and-linux), [options](#options)
 - [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
-- [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone) and [getting help](#getting-help-and-feedback)
+- [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone), [encrypted backups](#encrypted-backups) and [getting help](#getting-help-and-feedback)
 
 ## Quick install
 
@@ -362,7 +362,9 @@ Notes:
 2. **Unlock the phone.** When it asks **Trust This Computer?**, tap **Trust** and enter your passcode.
 3. Open Apple Devices and click your iPhone in the sidebar. On the **General** page:
    - choose **Back up all of the data on your iPhone to this computer**
-   - leave **Encrypt local backup** **unchecked** (the script can't read encrypted backups)
+   - leave **Encrypt local backup** **unchecked** (the script can't read encrypted backups; if
+     Apple Devices asks *Do you want backups to be encrypted?*, choose **Don't Encrypt**. To keep
+     an encrypted backup too, see [Encrypted backups](#encrypted-backups))
    - click **Back Up Now** and wait. The first backup can take a while.
 4. When it's done, **Last backup to this computer** shows today's date.
 5. If you use *Messages in iCloud*, first scroll back in an old conversation on the phone so the
@@ -530,6 +532,42 @@ regularly, or turn on **Show this iPhone when on Wi-Fi** in Apple Devices so the
 over Wi-Fi while the app is running. Each export's summary warns when the backup is more than a
 day old. If nothing changed, the run simply reports no new messages.
 
+## Encrypted backups
+
+The script reads only **unencrypted** backups. An encrypted backup also saves your passwords,
+Health and HomeKit data, so you may want one for restoring the phone. Before deciding, know this:
+
+**Apple Devices (and Finder on a Mac) keeps one backup per phone, in one folder.** Turning on
+*Encrypt local backup* makes the next backup replace the unencrypted one. From then on the export
+stops with "This backup is encrypted" and nothing new reaches the archive. The archive itself is
+safe; it just stops growing.
+
+You can have both. Pick one of these:
+
+**Option 1: iCloud Backup for restoring, a local unencrypted backup for the archive (simplest).**
+Turn on iCloud Backup on the phone (*Settings > [your name] > iCloud > iCloud Backup*). iCloud
+backups are encrypted by Apple, and restoring a phone from one brings back what an unencrypted
+computer backup leaves out. Keep the backup on the computer unencrypted for this tool.
+
+**Option 2: an occasional encrypted copy, kept somewhere else.** For example once a month:
+
+1. In Apple Devices, tick **Encrypt local backup**, set a password **you won't lose** (without it the
+   backup can't be restored), and click **Back Up Now**.
+2. When it finishes, close Apple Devices. Copy the phone's whole backup folder, for example
+   `%USERPROFILE%\Apple\MobileSync\Backup\00008150-...`, to somewhere **outside** the `Backup` folder,
+   such as `Documents\iPhone encrypted backup 2026-12`. Copy, don't move.
+3. Open Apple Devices again, untick **Encrypt local backup** (it asks for the password), and click
+   **Back Up Now**. The regular folder now holds an unencrypted backup again, and the daily export
+   carries on.
+
+To restore the phone from the encrypted copy later, put that folder back into the `Backup` folder
+first (rename or move the current one aside), then use **Restore Backup** in Apple Devices.
+
+Keep encrypted copies out of the `Backup` folder: the script uses the newest backup it finds there,
+and stops if that one is encrypted. On a Mac the folder is
+`~/Library/Application Support/MobileSync/Backup`; on Linux, `idevicebackup2 encryption on|off`
+switches encryption.
+
 ## Using exports as evidence
 
 Message exports can matter in legal matters such as custody, employment, harassment or contract
@@ -686,6 +724,7 @@ This is handy for scheduled exports.
 ## Good to know
 
 - **Encrypted backups aren't supported.** Turn encryption off in Apple Devices and back up again.
+  To keep an encrypted backup as well, see [Encrypted backups](#encrypted-backups).
 - **"Not in backup" attachments:** with Messages in iCloud, older photos may live only in iCloud.
   The transcript lists them by name. iCloud for Windows can download the photo library separately.
 - **Empty placeholder rows:** some databases contain blocks of rows with no date, text or

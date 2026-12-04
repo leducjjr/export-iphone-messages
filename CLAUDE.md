@@ -195,6 +195,10 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   gigabytes of photos in OneDrive. Removed messages are **kept and labelled** (owner's choice), not
   dropped.
 - A `--since` run is partial, so it **never** marks messages as removed.
+- **Encrypted backups** aren't read (no AES in the standard library). Apple Devices/Finder keep one
+  backup per device, so encryption replaces the unencrypted one; the run then stops with a message
+  linking README "Encrypted backups" (iCloud Backup for restores, or an occasional encrypted copy kept
+  outside `Backup/`). The smoke test checks the message and that the archive is untouched.
 - **Search data** is a JS file with compact arrays (`window.CONVS`, `window.MSGS`). Results are
   capped at 500 rows for speed. Words are ANDed. `"quotes"` search for an exact phrase. Match mode:
   whole words (default; Unicode-aware lookarounds `(?<![\p{L}\p{N}_])`, `*`/`?` wildcards), anywhere
