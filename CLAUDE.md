@@ -204,6 +204,13 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   gigabytes of photos in OneDrive. Removed messages are **kept and labelled** (owner's choice), not
   dropped.
 - A `--since` run is partial, so it **never** marks messages as removed.
+- **Imported messages** (`Imported_*/messages.jsonl`, one full record per line with `_imported` set to
+  a source description; written by private import tools that are not in this repo, e.g. the owner's
+  Mood Messenger/Android importer): `merge` never marks them removed, `all_records` gives them
+  `on_phone=""`, `load_imported` (called from `seed_archive`) restores them on a rebuild,
+  `relabel_imported` names them from the current address book each run (they store numbers in
+  `_chat_members`). Their `service` says where they came from ("Android SMS"/"Android MMS"); guids
+  must not collide with phone guids. Cleanup never touches `Imported_*`. Smoke-tested.
 - **Encrypted backups** aren't read (no AES in the standard library). Apple Devices/Finder keep one
   backup per device, so encryption replaces the unencrypted one; the run then stops with a message
   linking README "Encrypted backups" (iCloud Backup for restores, or an occasional encrypted copy kept

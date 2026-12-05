@@ -9,7 +9,12 @@ Version numbers: the last number goes up for fixes (1.2.**1**), the middle one f
 
 ## Unreleased
 
-Nothing yet.
+- **Messages imported from other sources.** The archive can now hold messages added by a separate
+  import tool (for example from an old Android phone's backup), kept in an `Imported_...` folder next
+  to the daily folders. They're labelled with their own service (such as "Android SMS"), named from
+  your current contacts on every export, never marked "no longer on the phone", and restored if the
+  archive is ever rebuilt.
+- **Green bubbles for sent MMS**, like SMS.
 
 ## v1.2.0 (2026-12-04)
 

@@ -475,7 +475,7 @@ aside.tl details a:hover{background:#f0f0f5}aside.tl details a.cur{background:#e
 @media print{aside.tl{display:none}body.tlon{padding-right:0}}
 .m{display:flex;flex-direction:column;margin:4px 0}.m.sent{align-items:flex-end}.m.received{align-items:flex-start}
 .b{max-width:70%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
-.sent .b{background:#0a84ff;color:#fff}.sent.SMS .b{background:#30d158}.received .b{background:#e5e5ea}
+.sent .b{background:#0a84ff;color:#fff}.sent.SMS .b,.sent.MMS .b{background:#30d158}.received .b{background:#e5e5ea}
 .m:target .b{box-shadow:0 0 0 3px #ff9f0a}.ev:target{background:#fff4e0}
 .meta{font-size:11px;color:#888;margin:2px 6px}.ev{text-align:center;color:#888;font-size:12px;font-style:italic;margin:8px}
 .b img,.b video{max-width:320px;max-height:320px;border-radius:10px;display:block;margin-top:4px}.b a{color:inherit}
@@ -927,8 +927,8 @@ class Archive:
                 added += 1
         removed = 0
         if mark_removed:
-            for g, (_, on) in existing.items():
-                if on and g not in seen:
+            for g, (d, on) in existing.items():
+                if on and g not in seen and '"_imported"' not in d:   # imported messages were never on this phone
                     self.db.execute("UPDATE messages SET on_phone=0, removed_on=? WHERE guid=?", (stamp, g))
                     removed += 1
         self.db.commit()
@@ -951,7 +951,7 @@ class Archive:
         for data, first, last, on, removed in self.db.execute(
                 "SELECT data, first_seen, last_seen, on_phone, removed_on FROM messages"):
             r = json.loads(data)
-            r.update(on_phone="yes" if on else "no", first_seen_export=first or "", last_seen_export=last or "",
+            r.update(on_phone="" if r.get("_imported") else ("yes" if on else "no"), first_seen_export=first or "", last_seen_export=last or "",
                      removed_from_phone_by=removed or "")
             out.append(r)
         out.sort(key=lambda r: (r.get("date_local") or "", r.get("message_id") or 0))
@@ -992,7 +992,37 @@ def seed_archive(archive, root, current, archive_dir):
                     r.setdefault(k, "")
                 recs.append(r)
         archive.merge(recs, d.name.replace("Messages_", ""), mark_removed=not since)
-    return len(folders)
+    return len(folders) + load_imported(archive, root)
+
+
+IMPORTED_GLOB, IMPORTED_FILE = "Imported_*", "messages.jsonl"
+
+
+def load_imported(archive, root):
+    """Imported_*/messages.jsonl: messages added from another source (e.g. an old Android phone's backup),
+    one full record per line with "_imported" set. Read when the archive is rebuilt; never cleaned up."""
+    n = 0
+    for d in sorted(x for x in root.glob(IMPORTED_GLOB) if x.is_dir() and (x / IMPORTED_FILE).exists()):
+        with open(d / IMPORTED_FILE, encoding="utf-8") as f:
+            recs = [json.loads(line) for line in f if line.strip()]
+        archive.merge([r for r in recs if r.get("guid") and r.get("_imported")], "import " + d.name, mark_removed=False)
+        n += 1
+    return n
+
+
+def relabel_imported(records, contacts):
+    """Imported messages carry numbers, not names: name them from the current address book on every run,
+    the way the phone's own messages are, so adding or renaming a contact reaches them too."""
+    for r in records:
+        if not r.get("_imported"):
+            continue
+        members = [[contacts.get(norm_handle(canon), canon), canon] for _, canon in r.get("_chat_members") or []]
+        if not members:
+            continue
+        r["_chat_members"] = members
+        r["conversation"] = ", ".join(sorted({label for label, _ in members}))
+        if r.get("direction") == "received" and r.get("sender_handle"):
+            r["sender"] = contacts.get(norm_handle(r["sender_handle"]), r["sender_handle"])
 
 
 def _retry(fn, attempts=8, delay=0.5):
@@ -3124,6 +3154,7 @@ def run_export(args):
             log(f"  Archive created from {seeded} earlier export folder(s)")
     merge_stats = archive.merge(records, out.name.replace("Messages_", ""), mark_removed=not args.since)
     all_records = archive.all_records()
+    relabel_imported(all_records, contacts)
     log(f"  Archive: {len(all_records):,} messages ({merge_stats['added']:,} added this run, "
         f"{archive.count_removed():,} no longer on the phone)")
     for r in records:                       # paths may have been filled in from the archive

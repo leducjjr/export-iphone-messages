@@ -13,6 +13,7 @@ import hashlib
 import json
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -464,6 +465,49 @@ def main():
     check("## Unreleased" in cl and re.search(r"^## v\d+\.\d+\.\d+ \(\d{4}-\d\d-\d\d\)$", cl, re.M)
           and "CHANGELOG.md" in (REPO / "README.md").read_text(encoding="utf-8"),
           "CHANGELOG.md has an Unreleased section and dated versions, and the README links to it")
+
+    print("== imported messages (Imported_*/messages.jsonl, e.g. an old Android phone)")
+    imp_root = WORK / "imported_exports"
+    imp_dir = imp_root / "Imported_Test"
+    imp_dir.mkdir(parents=True)
+    base = {"message_id": 0, "category": "", "chat_id": "", "chat_identifier": "", "subject": "", "event": "",
+            "attachments": "", "_atts": [], "reactions": "", "reply_to": "", "_reply_guid": None, "edited": "",
+            "earlier_text": "", "_edits": [], "unsent": "", "recently_deleted": "", "read_at_local": "",
+            "delivered_at_local": "", "effect": "", "app_or_link_type": "", "audio_message": "",
+            "_imported": "Test import"}
+    imported = [dict(base, guid="imp1", date_local="2019-03-01 10:00:00", date_utc="2019-03-01T16:00:00Z",
+                     conversation="+12815550101", sender="+12815550101", sender_handle="+12815550101",
+                     contact_number="+12815550101", direction="received", service="Android SMS",
+                     text="Old Android text", _chat_members=[["+12815550101", "+12815550101"]]),
+                dict(base, guid="imp2", date_local="2019-03-02 10:00:00", date_utc="2019-03-02T16:00:00Z",
+                     conversation="x", sender="Me", sender_handle="", contact_number="", direction="sent",
+                     service="Android MMS", text="Old group text",
+                     _chat_members=[["", "+12815550101"], ["", "+19365550177"]])]
+    (imp_dir / "messages.jsonl").write_text("".join(json.dumps(r) + "\n" for r in imported), encoding="utf-8")
+    run(backup, imp_root)
+    imp_arch = imp_root / "Archive"
+    arch = {m["guid"]: m for m in read_csv(imp_arch / "messages.csv")}
+    check("imp1" in arch and arch["imp1"]["conversation"] == "Alex Rivera" and arch["imp1"]["sender"] == "Alex Rivera",
+          "imported messages are named from the current contacts and join the existing conversation")
+    check(arch.get("imp2", {}).get("conversation") == "+19365550177, Alex Rivera", "imported group named like the phone's groups")
+    check(arch["imp1"]["on_phone"] == "" and arch["imp1"]["service"] == "Android SMS",
+          "imported messages keep their own service label and are not called 'on the phone' or removed")
+    check("Old Android text" in (imp_arch / "conversations" / "Alex Rivera.html").read_text(encoding="utf-8"),
+          "imported message appears in the transcript")
+    check(".sent.MMS .b" in (imp_arch / "conversations" / "Alex Rivera.html").read_text(encoding="utf-8"),
+          "sent MMS bubbles are green like SMS")
+    time.sleep(1.1)
+    run(backup, imp_root)
+    on = dict(sqlite3.connect(str(imp_arch / "archive.db")).execute(
+        "SELECT guid, on_phone FROM messages WHERE guid IN ('imp1','imp2')").fetchall())
+    check(on == {"imp1": 1, "imp2": 1}, "a later export never marks imported messages as no longer on the phone")
+    (imp_arch / "archive.db").unlink()
+    time.sleep(1.1)
+    run(backup, imp_root)
+    arch = {m["guid"]: m for m in read_csv(imp_arch / "messages.csv")}
+    check("imp1" in arch and "imp2" in arch and arch["imp1"]["conversation"] == "Alex Rivera",
+          "imported messages come back when the archive is rebuilt")
+    check((imp_dir / "messages.jsonl").exists(), "the Imported_ folder is never cleaned up")
 
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))
