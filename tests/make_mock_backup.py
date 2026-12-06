@@ -111,7 +111,7 @@ MESSAGES = [
       message_summary_info=edit_history((ns(2024, 1, 7, 9), "Edited mesage"), (ns(2024, 1, 7, 9, 3), "Edited message, take 2"),
                                         (ns(2024, 1, 7, 9, 5), "Edited message"))),
     M(6, 2, "New phone, same Alex", ns(2025, 3, 1, 10), handle=2),
-    M(7, 2, "Got it", ns(2025, 3, 1, 11), from_me=1, handle=2, thread_originator_guid="g6"),
+    M(7, 2, 'Got it, "saved"\n\nThanks!', ns(2025, 3, 1, 11), from_me=1, handle=2, thread_originator_guid="g6"),  # comma, quotes, blank line
     M(8, 3, "Welcome to the family chat", ns(2024, 6, 1, 10), handle=3,
       expressive_send_style_id="com.apple.messages.effect.CKConfettiEffect"),
     M(9, 3, None, ns(2024, 6, 1, 11), from_me=1, item_type=2, group_title="Family"),
@@ -181,7 +181,7 @@ DEMO_TEXT = {1: "Hi! It's Alex", 2: "Great to hear from you! How's the new job?"
              5: "Running 10 min late, sorry!", 6: "New phone, same Alex. Save this number!",
              8: "Welcome to the family chat", 10: "Look at the cake!", 11: "Dinner at 7 on Sunday?",
              23: "See you at the reunion", 30: "Changed numbers again, this one's for work",
-             31: "Saved it, thanks"}
+             31: "Saved it, thanks", 7: "Got it"}
 
 DEMO_LINES = ["On my way", "Sounds good!", "Can you call me later?", "Ha, that's great", "Did you see the game?",
               "Running late, 10 min", "Thanks!", "What time works?", "Grabbing coffee, want one?", "See you soon",

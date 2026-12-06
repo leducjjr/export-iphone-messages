@@ -241,6 +241,16 @@ def main():
     heic = next(r for r in atts if r["file_name"] == "IMG_0005.HEIC")
     thumb = archive / ("thumbs/" + heic["archive_path"].split("/", 1)[1] + ".jpg")
     summ2 = json.loads((second / "export_summary.json").read_text(encoding="utf-8"))
+    raw_csv = (second / "messages.csv").read_text(encoding="utf-8-sig")
+    recs = read_csv(second / "messages.csv")
+    multi = [m for m in recs if "\n\n" in m["text"]]
+    check(len(recs) == summ2["messages_exported"] and multi and '"saved"' in multi[0]["text"]
+          and len(raw_csv.splitlines()) > len(recs) + 1,
+          "messages.csv: one record per message even when a message spans several lines (count records, not lines)")
+    ev = (second.parent / "Archive" / "evidence.html").read_text(encoding="utf-8")
+    ev1 = " ".join(ev.split())
+    check("one record each" in ev1 and "Don't count lines" in ev1,
+          "Legal use guide says one record per message and how to count them")
     if has_heif:
         check(thumb.exists(), "HEIC photo gets a JPEG thumbnail (pillow-heif installed)")
         check(thumb.read_bytes()[:2] == b"\xff\xd8", "thumbnail is a real JPEG")

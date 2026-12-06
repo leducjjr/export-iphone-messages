@@ -299,7 +299,7 @@ These are lightweight: no photos or transcripts, which live in the archive.
 |---|---|
 | `index.html` | Links to the archive, the what's-new report and the CSVs. |
 | `whats_new.html` / `whats_new.csv` | Changes since the previous run: new messages, new conversations, contacts who started using a different number, numbers seen for the first time, and messages that are no longer on the phone. |
-| `messages.csv` | Every message on the phone at the time of this backup, one row each. Attachment paths point into `../Archive/`. |
+| `messages.csv` | Every message on the phone at the time of this backup, one record each. A message with line breaks spans several lines in a text editor but is still one record: count messages in Excel, or use the export's message count (**On phone** on the Export history page, or `messages_exported` in `export_summary.json`), not by counting lines. Attachment paths point into `../Archive/`. |
 | `conversations.csv`, `handles.csv` | Conversations, and every phone number or email with its contact name, at the time of this backup. |
 | `raw/` | Snapshot of the original `sms.db` and `AddressBook.sqlitedb` from that backup. |
 | `export_summary.txt` / `.json` | Which backup was used, counts and warnings. |
@@ -780,6 +780,9 @@ and can't show.
 
 ## Acknowledgements
 
+- [chcbz](https://github.com/chcbz) pointed out that "one row per message" can mislead anyone who
+  counts lines in `messages.csv`, since a message with line breaks spans several lines
+  ([discussion](https://github.com/leducjjr/export_iphone_messages/discussions/1)).
 - [imessage-exporter](https://github.com/ReagentX/imessage-exporter) by ReagentX documents how
   iOS stores edit history in `message_summary_info`. This project's edited-messages feature is based
   on that format description (no code was copied).

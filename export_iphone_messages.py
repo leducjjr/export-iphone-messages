@@ -7,7 +7,8 @@ Reads the newest *unencrypted* iPhone backup made by Apple Devices (or iTunes)
 and writes a full Messages export into a NEW time-stamped folder every run:
 
     <output-root>/Messages_YYYY-MM-DD_HHMMSS/
-        messages.csv            one row per message (open in Excel)
+        messages.csv            one record per message (open in Excel; a message with line breaks
+                                spans several lines in a text editor, but is still one record)
         conversations.csv       one row per conversation (participants, counts, date range)
         handles.csv             every phone number / email seen, with matched contact name
         index.html              clickable list of conversations
@@ -1351,9 +1352,12 @@ your attorney, or to yourself at a different email provider. Their copy, with it
 
 <h2>6. What to give your attorney</h2>
 <ul>
-<li>The export's <code>Messages_&hellip;</code> folder. It holds <code>messages.csv</code> (every message, one row
-each), <code>raw{sep}sms.db</code> (an untouched copy of the phone's message database, the strongest record),
+<li>The export's <code>Messages_&hellip;</code> folder. It holds <code>messages.csv</code> (every message, one
+record each), <code>raw{sep}sms.db</code> (an untouched copy of the phone's message database, the strongest record),
 <code>integrity.json</code> (the fingerprints, the phone's details and the backup date) and the summary.</li>
+<li>To count the messages in <code>messages.csv</code>, open it in Excel or another spreadsheet, or use the
+<b>On phone</b> number for that export on the <a href='history.html'>Export history</a> page. Don't count lines in
+a text editor: a message with line breaks spans several lines there but is still one message.</li>
 <li>Photos and files are stored once in the <code>Archive{sep}attachments</code> folder. Ask whether they want those,
 or only the ones in the conversations that matter.</li>
 <li>To send a folder as one file, right-click it and choose <b>{'Send to &rarr; Compressed (zipped) folder'
