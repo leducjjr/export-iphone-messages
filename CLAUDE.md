@@ -250,6 +250,15 @@ hundred generated messages over several years in local time, and no test-only ed
 feature in the README tour has a screenshot. Re-run it after visible UI changes. Never use real screenshots: the repo
 is public.
 
+## Website
+
+GitHub Pages serves `docs/` (`docs/index.html` + `docs/site.css`, plain HTML/CSS, no build step;
+`.nojekyll`). One page: hero with the Q&A as a chat, feature rows using `docs/images` demo
+screenshots, install steps, recent releases, help. Font: Atkinson Hyperlegible, self-hosted in
+`docs/fonts` (OFL) so the site makes no outside requests; no analytics, by design. Keep it short and
+link to README anchors for detail. **At each release, add it to the "What's new" list** (newest first,
+three releases shown). If a custom domain is added, update the `og:image`/`og:url` tags.
+
 ## Releases
 
 **`CHANGELOG.md`** is the user-facing list of changes: add every user-visible change under

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export iPhone Messages: a private archive of every text, on your own computer</title>
+<meta name="description" content="Free, open-source tool that turns your iPhone backup into a searchable archive of your messages, on your own Windows, Mac or Linux computer. Nothing is uploaded.">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Export iPhone Messages">
+<meta property="og:description" content="A private, searchable archive of every iPhone text, on your own computer. Free and open source.">
+<meta property="og:image" content="https://leducjjr.github.io/export_iphone_messages/images/archive-index.png">
+<meta property="og:url" content="https://leducjjr.github.io/export_iphone_messages/">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.className = "js";</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="images/logo.svg" alt="">Export iPhone Messages</a>
+    <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#news">What's new</a>
+      <a href="#help">Help</a>
+      <a href="https://github.com/leducjjr/export_iphone_messages">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Keep every text you've ever sent.</h1>
+        <p class="lede">Turn your iPhone backup into a private archive of your messages that you can read,
+          search and keep for good, on your own computer.</p>
+        <div class="actions">
+          <a class="btn primary" href="#install">Install it free</a>
+          <a class="btn plain" href="https://github.com/leducjjr/export_iphone_messages#feature-tour">Take the feature tour</a>
+        </div>
+        <ul class="facts">
+          <li>Windows, Mac and Linux</li>
+          <li>Nothing is uploaded</li>
+          <li>Free and open source</li>
+        </ul>
+      </div>
+
+      <div class="chat" aria-label="Questions and answers, shown as a text conversation">
+        <span class="pill" id="today">Today</span>
+        <div class="msg in"><div class="b">Can I get my messages off my iPhone and onto my computer?</div></div>
+        <div class="msg out"><div class="b">Yes. Back up the phone to your computer, then run one command.</div></div>
+        <div class="msg in"><div class="b">Does anything get uploaded?</div></div>
+        <div class="msg out"><div class="b">No. Everything stays on your computer.</div></div>
+        <div class="msg in"><div class="b">What if I delete a conversation on my phone?</div></div>
+        <div class="msg out"><div class="b">It stays in your archive, marked "no longer on the phone".</div></div>
+        <div class="msg in"><div class="b">And my old SMS?</div></div>
+        <div class="msg out sms"><div class="b">Those too, along with iMessage, RCS, photos and reactions.</div>
+          <span class="meta">Delivered</span></div>
+        <div class="msg in typing" aria-hidden="true"><div class="b"><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+  </div>
+
+  <figure class="overview wrap">
+    <img class="shot" src="images/archive-index.png" width="1920" height="900"
+         alt="The archive's start page: a search box, what's new since the last export, and a sortable list of conversations">
+    <figcaption>The start page of your archive. All screenshots use made-up demo data.</figcaption>
+  </figure>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Everything you need from your messages</h2>
+      <p class="intro">The archive is a set of web pages on your computer. Open it in any browser,
+        even with no internet connection.</p>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Read every conversation</h3>
+          <p>Each conversation looks like it does on the phone, with photos, reactions, replies and effects.
+            Long conversations get a panel of years and months, and the date stays at the top as you scroll.</p>
+          <p><a href="https://github.com/leducjjr/export_iphone_messages#conversation-transcripts">More about transcripts</a></p>
+        </div>
+        <img class="shot" src="images/conversation-timeline.png" width="1920" height="960" loading="lazy"
+             alt="A conversation with message bubbles and a panel listing years and months">
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Find anything, from any year</h3>
+          <p>Search every message at once by words, dates or person. Match whole words, use wildcards,
+            or write a regular expression with the help page beside you. Save any result as a spreadsheet.</p>
+          <p><a href="https://github.com/leducjjr/export_iphone_messages#search-across-every-message">More about search</a></p>
+        </div>
+        <img class="shot" src="images/search.png" width="1920" height="630" loading="lazy"
+             alt="The search page with highlighted matches">
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Keep what the phone throws away</h3>
+          <p>Every export adds to one archive. When a message disappears from the phone, it stays in the archive
+            with a label, so clearing space on your iPhone never costs you a conversation.</p>
+          <p><a href="https://github.com/leducjjr/export_iphone_messages#kept-after-deletion">More about the archive</a></p>
+        </div>
+        <img class="shot" src="images/no-longer-on-phone.png" width="1920" height="1050" loading="lazy"
+             alt="Messages labelled as no longer on the phone">
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>See when you talk, and to whom</h3>
+          <p>Charts of your messages by month, day and hour. Click any bar or square to see the messages behind it.</p>
+          <p><a href="https://github.com/leducjjr/export_iphone_messages#report-activity-over-time">More about activity</a></p>
+        </div>
+        <img class="shot" src="images/activity.png" width="1920" height="1395" loading="lazy"
+             alt="Charts of messages sent and received over time, and a weekday by hour heatmap">
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Show that an export hasn't changed</h3>
+          <p>Each export records a fingerprint of every file. A plain-language guide explains how to keep an export
+            and check it later if you ever need your messages for a dispute or a court case.
+            It isn't legal advice.</p>
+          <p><a href="https://github.com/leducjjr/export_iphone_messages#using-exports-as-evidence">More about using exports as evidence</a></p>
+        </div>
+        <img class="shot" src="images/evidence.png" width="1920" height="1350" loading="lazy"
+             alt="The legal use guide with each export's fingerprint">
+      </div>
+
+      <h3>Also included</h3>
+      <ul class="more">
+        <li><b>What's new</b><span>Messages and conversations since the last export.</span></li>
+        <li><b>Attachments and links</b><span>Every photo, video and link in one sortable list.</span></li>
+        <li><b>People first</b><span>Codes, alerts and businesses kept apart from people.</span></li>
+        <li><b>Contact summary</b><span>Who you text most, who replies and how fast.</span></li>
+        <li><b>Number history</b><span>Every number each contact has used, and when.</span></li>
+        <li><b>Edited messages</b><span>The earlier text of messages that were edited.</span></li>
+        <li><b>Haven't talked in a while</b><span>People you used to text often.</span></li>
+        <li><b>Spreadsheets</b><span>CSV files of everything, ready for Excel.</span></li>
+        <li><b>Runs on its own</b><span>An optional daily export, so the archive stays current.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="intro">Three steps. No account needed, and no administrator rights on Windows.</p>
+      <ol class="steps">
+        <li>
+          <h3>Back up your iPhone to your computer</h3>
+          <p>On Windows, use Apple's free <b>Apple Devices</b> app from the Microsoft Store. On a Mac, use Finder.
+            Leave "Encrypt local backup" turned off. On Linux, follow the
+            <a href="https://github.com/leducjjr/export_iphone_messages#mac-and-linux">Mac and Linux guide</a>.</p>
+          <p class="small">Need an encrypted backup too? <a href="https://github.com/leducjjr/export_iphone_messages#encrypted-backups">Here's how to keep both</a>.</p>
+        </li>
+        <li>
+          <h3>Run the installer</h3>
+          <p>Paste one line and press Enter. It sets everything up, adds shortcuts and can run the export every day.</p>
+          <div class="os">
+            <div class="cmd">
+              <div class="label">Windows: PowerShell <button class="copy" type="button" data-copy="w">Copy</button></div>
+              <code id="w">irm https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.ps1 | iex</code>
+            </div>
+            <div class="cmd">
+              <div class="label">Mac or Linux: Terminal <button class="copy" type="button" data-copy="m">Copy</button></div>
+              <code id="m">curl -fsSL https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.sh | sh</code>
+            </div>
+          </div>
+          <p class="small" style="margin-top:12px">You can <a href="https://github.com/leducjjr/export_iphone_messages/blob/main/install.ps1">read the Windows installer</a>
+            or <a href="https://github.com/leducjjr/export_iphone_messages/blob/main/install.sh">the Mac and Linux installer</a> first.
+            Run the same line again later to update.</p>
+        </li>
+        <li>
+          <h3>Open your archive</h3>
+          <p>If a backup is already on your computer, the installer offers to run the first export and opens the
+            archive in your browser. On Windows, the <b>iPhone Messages archive</b> shortcut opens it any time after that.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="news">
+    <div class="wrap">
+      <h2>What's new</h2>
+      <p class="intro">Recent releases. The <a href="https://github.com/leducjjr/export_iphone_messages/blob/main/CHANGELOG.md">changelog</a> has the full list.</p>
+      <ul class="news">
+        <li><div class="ver">Version 1.2.0<span class="date">December 4, 2026</span></div>
+          <ul><li>The date stays pinned at the top of a conversation as you scroll.</li>
+              <li>A changelog listing what changed in each release.</li></ul></li>
+        <li><div class="ver">Version 1.1.0<span class="date">December 4, 2026</span></div>
+          <ul><li>A panel of years and months on long conversations.</li>
+              <li>Search can be limited to exactly one conversation.</li>
+              <li>Clear help for people who keep an encrypted backup.</li></ul></li>
+        <li><div class="ver">Version 1.0.0<span class="date">December 4, 2026</span></div>
+          <ul><li>First release: transcripts, search, reports, fingerprints and one-command installers.</li></ul></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="help">
+    <div class="wrap">
+      <h2>Help and feedback</h2>
+      <div class="help" style="margin-top:28px">
+        <div><h3>Questions</h3>
+          <p>Ask in <a href="https://github.com/leducjjr/export_iphone_messages/discussions">Discussions</a>.
+            The <a href="https://github.com/leducjjr/export_iphone_messages#troubleshooting-the-pc-doesnt-see-the-iphone">troubleshooting guide</a>
+            covers a computer that doesn't see the iPhone.</p></div>
+        <div><h3>Problems and ideas</h3>
+          <p>Report a problem or suggest a feature in <a href="https://github.com/leducjjr/export_iphone_messages/issues/new/choose">Issues</a>.
+            Posts are public, so never include real messages, names or numbers.</p></div>
+        <div><h3>Your privacy</h3>
+          <p>The tool reads your backup on your computer and writes the archive there. It sends nothing anywhere,
+            and this website uses no tracking.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Free under the <a href="https://github.com/leducjjr/export_iphone_messages/blob/main/LICENSE">MIT license</a>, by
+      <a href="https://github.com/leducjjr">leducjjr</a>.</p>
+    <p>Not affiliated with Apple. iPhone and iMessage are trademarks of Apple Inc.</p>
+  </div>
+</footer>
+
+<script>
+// Today's date in the archive's own format, e.g. "Sat 2026-12-05".
+(function () {
+  var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+  document.getElementById("today").textContent =
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()] + " " + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+})();
+// The conversation arrives one message at a time (once, on load).
+(function () {
+  var msgs = document.querySelectorAll(".chat .msg");
+  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  msgs.forEach(function (m, i) {
+    if (still) { m.classList.add("show"); return; }
+    setTimeout(function () { m.classList.add("show"); }, 250 + i * (m.classList.contains("out") ? 520 : 420));
+  });
+})();
+// Copy buttons.
+document.querySelectorAll(".copy").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var text = document.getElementById(b.dataset.copy).textContent;
+    var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+  });
+});
+</script>
+</body>
+</html>
