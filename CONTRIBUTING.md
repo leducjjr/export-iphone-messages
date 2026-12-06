@@ -1,10 +1,10 @@
 # Getting help and contributing
 
-- **Questions and setup help:** [Discussions](https://github.com/leducjjr/export_iphone_messages/discussions)
+- **Questions and setup help:** [Discussions](https://github.com/leducjjr/export-iphone-messages/discussions)
   (the Q&A category).
-- **Something broken:** open a [bug report](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
-- **Ideas:** open a [feature idea](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
-- **Security problems:** report them [privately](https://github.com/leducjjr/export_iphone_messages/security/advisories/new).
+- **Something broken:** open a [bug report](https://github.com/leducjjr/export-iphone-messages/issues/new/choose).
+- **Ideas:** open a [feature idea](https://github.com/leducjjr/export-iphone-messages/issues/new/choose).
+- **Security problems:** report them [privately](https://github.com/leducjjr/export-iphone-messages/security/advisories/new).
 
 ## Keep private data out
 

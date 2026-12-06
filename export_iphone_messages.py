@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT  (see LICENSE; https://github.com/leducjjr/export_iphone_messages)
+# SPDX-License-Identifier: MIT  (see LICENSE; https://github.com/leducjjr/export-iphone-messages)
 """
 export_iphone_messages.py
 
@@ -2886,7 +2886,7 @@ def run_export(args):
                  "  Your archive is safe; nothing new was added. To continue: in Apple Devices (Finder on a Mac),\n"
                  "  untick 'Encrypt local backup' and click Back Up Now, then run the export again.\n"
                  "  To keep an encrypted backup as well, see 'Encrypted backups' in the README:\n"
-                 "  https://github.com/leducjjr/export_iphone_messages#encrypted-backups")
+                 "  https://github.com/leducjjr/export-iphone-messages#encrypted-backups")
 
     age_days = (dt.datetime.now(dt.timezone.utc) - b["last_backup"]).days
     warnings = []

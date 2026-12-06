@@ -7,7 +7,7 @@ or update it.
 ## Reporting a problem
 
 Please report security problems **privately**, not in a public issue:
-[Report a vulnerability](https://github.com/leducjjr/export_iphone_messages/security/advisories/new)
+[Report a vulnerability](https://github.com/leducjjr/export-iphone-messages/security/advisories/new)
 (GitHub's private reporting). Describe the problem with made-up data; never include real messages,
 names or phone numbers.
 

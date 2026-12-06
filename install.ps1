@@ -3,7 +3,7 @@
   Installs, updates or removes "export_iphone_messages" for the current Windows user.
 
   Install or update (paste into PowerShell, no admin needed):
-      irm https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.ps1 | iex
+      irm https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.ps1 | iex
 
   It installs Python if needed (with winget), offers to install Apple Devices, downloads the script
   into a folder you choose, adds Start-menu and desktop shortcuts, and can schedule a daily export.
@@ -14,7 +14,7 @@
 
 # 'Continue': in Windows PowerShell 5.1, a native program writing to stderr would otherwise stop the script.
 $ErrorActionPreference = 'Continue'
-$Repo     = 'leducjjr/export_iphone_messages'
+$Repo     = 'leducjjr/export-iphone-messages'
 $Raw      = "https://raw.githubusercontent.com/$Repo/main"
 $Files    = @('export_iphone_messages.py', 'export_iphone_messages.bat', 'conversation_categories.example.csv', 'logo.ico')
 $TaskName = 'iPhone Messages export'
@@ -218,7 +218,7 @@ if ($list -match 'unencrypted') {
 } elseif ($list -cmatch 'ENCRYPTED') {
     Say ('The iPhone backup is encrypted, and this tool can only read unencrypted backups. In Apple Devices, untick ' +
          '"Encrypt local backup", click Back Up Now, then run the export. To keep an encrypted backup as well, see ' +
-         'https://github.com/leducjjr/export_iphone_messages#encrypted-backups') Yellow
+         'https://github.com/leducjjr/export-iphone-messages#encrypted-backups') Yellow
 } else {
     Say ('No iPhone backup yet. Connect the iPhone, open Apple Devices, choose "Back up all of the data on your ' +
          'iPhone to this PC" with encryption OFF, and click Back Up Now. Then use the "Export iPhone Messages" shortcut.') Yellow

@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT  (see LICENSE)
 # Installs or updates "export_iphone_messages" on a Mac or Linux PC. Paste into Terminal:
 #
-#     curl -fsSL https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.sh | sh
+#     curl -fsSL https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.sh | sh
 #
 # Downloads the script into a folder (default: ~/iPhone Messages Export), and can add a daily
 # export with cron. Running it again updates the script. It never changes or deletes your exports.
 set -e
 
-RAW="${EXPORT_IPHONE_RAW:-https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main}"
+RAW="${EXPORT_IPHONE_RAW:-https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main}"
 FILES="export_iphone_messages.py export_iphone_messages.sh conversation_categories.example.csv"
 
 ask() {   # ask "question" default(y/n) -> returns 0 for yes. Reads the keyboard even when piped.
@@ -69,7 +69,7 @@ cat <<EOF
 Done. Next:
   1. Back up the iPhone to this computer with encryption OFF
      (Mac: Finder; Linux: idevicebackup2, see the README). To keep an encrypted
-     backup too, see: https://github.com/leducjjr/export_iphone_messages#encrypted-backups
+     backup too, see: https://github.com/leducjjr/export-iphone-messages#encrypted-backups
   2. Run the export:  "$DIR/export_iphone_messages.sh"
   3. Open:            "$DIR/exports/index.html"
 To update later, run the same install command again.

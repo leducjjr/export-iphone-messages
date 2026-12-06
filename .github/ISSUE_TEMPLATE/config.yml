@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or setup help
-    url: https://github.com/leducjjr/export_iphone_messages/discussions/categories/q-a
+    url: https://github.com/leducjjr/export-iphone-messages/discussions/categories/q-a
     about: Ask how to install or use the tool. Please don't post your own messages or phone numbers.
   - name: Report a security problem privately
-    url: https://github.com/leducjjr/export_iphone_messages/security/advisories/new
+    url: https://github.com/leducjjr/export-iphone-messages/security/advisories/new
     about: Report a vulnerability privately instead of opening a public issue.

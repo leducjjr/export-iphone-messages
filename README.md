@@ -53,7 +53,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 No administrator rights are needed.
 
 ```
-irm https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.ps1 | iex
 ```
 
 It walks you through everything:
@@ -75,7 +75,7 @@ and your exports are kept.
 **Mac or Linux:** paste this into Terminal (see [Mac and Linux](#mac-and-linux) for the backup step):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/leducjjr/export_iphone_messages/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.sh | sh
 ```
 
 *Why not a downloadable .exe?* Windows 11's **Smart App Control** blocks programs that aren't
@@ -760,10 +760,10 @@ This is handy for scheduled exports.
 
 ## Getting help and feedback
 
-- **Questions or setup help:** ask in [Discussions](https://github.com/leducjjr/export_iphone_messages/discussions).
-- **Something broken:** open a [bug report](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
-- **Ideas:** open a [feature idea](https://github.com/leducjjr/export_iphone_messages/issues/new/choose).
-- **Security problems:** report them [privately](https://github.com/leducjjr/export_iphone_messages/security/advisories/new)
+- **Questions or setup help:** ask in [Discussions](https://github.com/leducjjr/export-iphone-messages/discussions).
+- **Something broken:** open a [bug report](https://github.com/leducjjr/export-iphone-messages/issues/new/choose).
+- **Ideas:** open a [feature idea](https://github.com/leducjjr/export-iphone-messages/issues/new/choose).
+- **Security problems:** report them [privately](https://github.com/leducjjr/export-iphone-messages/security/advisories/new)
   (see [SECURITY.md](SECURITY.md)).
 
 **Everything posted on GitHub is public.** Your exports hold your private messages and other
@@ -782,7 +782,7 @@ and can't show.
 
 - [chcbz](https://github.com/chcbz) pointed out that "one row per message" can mislead anyone who
   counts lines in `messages.csv`, since a message with line breaks spans several lines
-  ([discussion](https://github.com/leducjjr/export_iphone_messages/discussions/1)).
+  ([discussion](https://github.com/leducjjr/export-iphone-messages/discussions/1)).
 - [imessage-exporter](https://github.com/ReagentX/imessage-exporter) by ReagentX documents how
   iOS stores edit history in `message_summary_info`. This project's edited-messages feature is based
   on that format description (no code was copied).

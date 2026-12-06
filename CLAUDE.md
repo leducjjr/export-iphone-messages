@@ -2,6 +2,10 @@
 
 ## What this project is
 
+Repo: `leducjjr/export-iphone-messages` (renamed from `export_iphone_messages` on 2026-12-06; GitHub
+redirects the old name, so never create a new repo with it). File names keep underscores (Python
+module names can't contain hyphens; existing installs and scheduled tasks use them).
+
 A personal tool that exports iPhone Messages from a **local, unencrypted iPhone backup** on
 Windows (the owner's platform; Mac and Linux are supported for people he shares it with) into browsable HTML, offline search, and CSV. It is run **repeatedly** (manually or from
 Task Scheduler, possibly daily).
