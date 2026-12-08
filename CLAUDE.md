@@ -261,7 +261,9 @@ GitHub Pages serves `docs/` (`docs/index.html` + `docs/site.css`, plain HTML/CSS
 screenshots, install steps, recent releases, help. Font: Atkinson Hyperlegible, self-hosted in
 `docs/fonts` (OFL) so the site makes no outside requests; no analytics, by design. Keep it short and
 link to README anchors for detail. **At each release, add it to the "What's new" list** (newest first,
-three releases shown). Custom domain **exportiphonemessages.org** (registered at Bluehost; A records
+three releases shown). The `// Copy buttons` script block is copied word for word from the
+Hearthvault site (`leducjjr/hearthvault`, `docs/index.html`), which is the source: change it there first,
+then copy it here. Custom domain **exportiphonemessages.org** (registered at Bluehost; A records
 to GitHub Pages, `www` CNAME to leducjjr.github.io; `docs/CNAME` holds the name, keep it). The
 `og:image`/`og:url` tags use that domain.
 
