@@ -246,12 +246,29 @@
     setTimeout(function () { m.classList.add("show"); }, 250 + i * (m.classList.contains("out") ? 520 : 420));
   });
 })();
-// Copy buttons.
+// Copy buttons. The clipboard API needs https and permission; if it's missing or refused, copy the
+// old way, and if that fails too, select the command and ask for Ctrl+C. Never fail silently.
 document.querySelectorAll(".copy").forEach(function (b) {
   b.addEventListener("click", function () {
-    var text = document.getElementById(b.dataset.copy).textContent;
-    var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1800); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    var code = document.getElementById(b.dataset.copy), text = code.textContent;
+    var show = function (msg) { b.textContent = msg; setTimeout(function () { b.textContent = "Copy"; }, 2500); };
+    var selectIt = function () {
+      var r = document.createRange(); r.selectNodeContents(code);
+      var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      show(/Mac/.test(navigator.platform) ? "Press \u2318C" : "Press Ctrl+C");
+    };
+    var fallback = function () {
+      var t = document.createElement("textarea");
+      t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      t.remove();
+      if (ok) show("Copied"); else selectIt();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext)
+      navigator.clipboard.writeText(text).then(function () { show("Copied"); }, fallback);
+    else fallback();
   });
 });
 </script>
