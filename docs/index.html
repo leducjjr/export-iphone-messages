@@ -246,28 +246,20 @@
     setTimeout(function () { m.classList.add("show"); }, 250 + i * (m.classList.contains("out") ? 520 : 420));
   });
 })();
-// Copy buttons. The clipboard API needs https and permission; if it's missing or refused, copy the
-// old way, and if that fails too, select the command and ask for Ctrl+C. Never fail silently.
+// Copy buttons. The clipboard API only works on https pages, so fall back to selecting the command and
+// copying it the older way; if even that is refused, the command stays selected for Ctrl+C.
 document.querySelectorAll(".copy").forEach(function (b) {
   b.addEventListener("click", function () {
-    var code = document.getElementById(b.dataset.copy), text = code.textContent;
-    var show = function (msg) { b.textContent = msg; setTimeout(function () { b.textContent = "Copy"; }, 2500); };
-    var selectIt = function () {
-      var r = document.createRange(); r.selectNodeContents(code);
-      var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-      show(/Mac/.test(navigator.platform) ? "Press \u2318C" : "Press Ctrl+C");
-    };
+    var code = document.getElementById(b.dataset.copy);
+    var say = function (t) { b.textContent = t; setTimeout(function () { b.textContent = "Copy"; }, 2200); };
     var fallback = function () {
-      var t = document.createElement("textarea");
-      t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
-      document.body.appendChild(t); t.select();
+      var range = document.createRange(), sel = window.getSelection();
+      range.selectNodeContents(code); sel.removeAllRanges(); sel.addRange(range);
       var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) {}
-      t.remove();
-      if (ok) show("Copied"); else selectIt();
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      if (ok) { sel.removeAllRanges(); say("Copied"); } else { say("Press Ctrl+C"); }
     };
-    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext)
-      navigator.clipboard.writeText(text).then(function () { show("Copied"); }, fallback);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code.textContent).then(function () { say("Copied"); }, fallback);
     else fallback();
   });
 });
