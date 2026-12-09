@@ -791,6 +791,9 @@ and can't show.
 
 What's planned next: see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+- The website lives in `docs/`. Its Guide and What's new pages (`docs/guide.html`, `docs/changes.html`)
+  are made from this README and `CHANGELOG.md` by `python tests/make_site_pages.py`; don't edit them by hand.
+
 - `export_iphone_messages.py` is a single file using only the standard library. HEIC thumbnails
   use Windows' own decoder through `ctypes` on Windows, and optional `pillow` + `pillow-heif`
   elsewhere.

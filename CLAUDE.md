@@ -260,7 +260,13 @@ GitHub Pages serves `docs/` (`docs/index.html` + `docs/site.css`, plain HTML/CSS
 `.nojekyll`). One page: hero with the Q&A as a chat, feature rows using `docs/images` demo
 screenshots, install steps, recent releases, help. Font: Atkinson Hyperlegible, self-hosted in
 `docs/fonts` (OFL) so the site makes no outside requests; no analytics, by design. Keep it short and
-link to README anchors for detail. **At each release, add it to the "What's new" list** (newest first,
+link to the Guide for detail. **`docs/guide.html` and `docs/changes.html` are generated** by
+`tests/make_site_pages.py` from README.md (every section but Development) and CHANGELOG.md: never edit
+them by hand; run `python tests/make_site_pages.py` after changing either file (`--check`, run by the smoke
+test, fails when they're stale or any website link/anchor/image is broken). Anchors follow GitHub's
+heading slugs, so `README.md#x` links map to `guide.html#x`. Website links go to these pages; GitHub only
+for Issues, Discussions, LICENSE, the installers/scripts and the repo (smoke-tested). Reference: the same
+script in `leducjjr/hearthvault`. **At each release, add it to the "What's new" list** (newest first,
 three releases shown). The `// Copy buttons` script block is copied word for word from the
 Hearthvault site (`leducjjr/hearthvault`, `docs/index.html`), which is the source: change it there first,
 then copy it here. Custom domain **exportiphonemessages.org** (registered at Bluehost; A records

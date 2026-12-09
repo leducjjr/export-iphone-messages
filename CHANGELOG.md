@@ -15,6 +15,9 @@ Version numbers: the last number goes up for fixes (1.2.**1**), the middle one f
   your current contacts on every export, never marked "no longer on the phone", and restored if the
   archive is ever rebuilt.
 - **Green bubbles for sent MMS**, like SMS.
+- **Website: readable Guide and What's new pages.** The website now has its own copies of the README
+  and this changelog, so they open on a phone without a GitHub account or sign-in. The site's
+  links point there; GitHub is linked only for Issues, Discussions, the license and the installers.
 - **Clearer wording on counting messages.** The Legal use guide and README now say `messages.csv`
   has one record per message, and that a message with line breaks spans several lines in a text
   editor, so count messages in Excel or with the export's own count, not by counting lines.

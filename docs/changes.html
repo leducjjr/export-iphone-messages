@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What&#x27;s new - Export iPhone Messages</title>
+<meta name="description" content="Every Export iPhone Messages release and what changed.">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<!-- Made by tests/make_site_pages.py from README.md and CHANGELOG.md. Don't edit by hand. -->
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="images/logo.svg" alt="">Export iPhone Messages</a>
+    <nav aria-label="Pages"><a href="index.html">Home</a><a href="guide.html">Guide</a><a href="changes.html" aria-current="page">What's new</a><a href="index.html#install">Install</a><a href="https://github.com/leducjjr/export-iphone-messages">GitHub</a></nav>
+  </div>
+</header>
+<main id="main" class="doc">
+  <div class="wrap">
+<p class="docnote">Every release, newest first. This is the same text as CHANGELOG.md on GitHub; the newest release is 1.2.0.</p>
+<h1>What's new</h1>
+<p>What changed in each release of export_iphone_messages. The installers always download the newest version, so to update, run the <a href="guide.html#quick-install">install command</a> again. Your exports and archive are kept.</p>
+<p>Version numbers: the last number goes up for fixes (1.2.<b>1</b>), the middle one for new features (1.<b>3</b>.0).</p>
+<h2 id="unreleased">Unreleased</h2>
+<ul><li><b>Messages imported from other sources.</b> The archive can now hold messages added by a separate import tool (for example from an old Android phone's backup), kept in an <code>Imported_...</code> folder next to the daily folders. They're labelled with their own service (such as "Android SMS"), named from your current contacts on every export, never marked "no longer on the phone", and restored if the archive is ever rebuilt.</li><li><b>Green bubbles for sent MMS</b>, like SMS.</li><li><b>Website: readable Guide and What's new pages.</b> The website now has its own copies of the README and this changelog, so they open on a phone without a GitHub account or sign-in. The site's links point there; GitHub is linked only for Issues, Discussions, the license and the installers.</li><li><b>Clearer wording on counting messages.</b> The Legal use guide and README now say <code>messages.csv</code> has one record per message, and that a message with line breaks spans several lines in a text editor, so count messages in Excel or with the export's own count, not by counting lines.</li></ul>
+<h2 id="v120-2026-12-04">v1.2.0 (2026-12-04)</h2>
+<ul><li><b>Date stays at the top of conversations.</b> Each day now starts with its date and weekday ("Sat 2024-02-10"), and that date stays pinned at the top of the window while you scroll through the day, so you always know when the messages on screen were sent.</li><li><b>Changelog.</b> This file, so you can see what changed in each release.</li></ul>
+<h2 id="v110-2026-12-04">v1.1.0 (2026-12-04)</h2>
+<ul><li><b>Date panel on long conversations.</b> Conversations with 150 or more messages over two or more months get a panel on the right listing years and months, with message counts. Click a month to jump to it, use <b>Go to a day</b>, or jump to the <b>Oldest</b> or <b>Newest</b> message. The panel highlights the month you're reading.</li><li><b>Exact conversation match in Search.</b> Picking a conversation on the Search page now shows only that conversation, not also longer names that contain it.</li><li><b>Encrypted backups explained.</b> If the backup is encrypted, the export stops with a clear message and a link to <a href="guide.html#encrypted-backups">steps for keeping an encrypted backup</a> alongside the unencrypted one this tool reads. The archive is never touched when this happens.</li></ul>
+<h2 id="v100-2026-12-04">v1.0.0 (2026-12-04)</h2>
+<p>The first official release.</p>
+<ul><li><b>Messages:</b> readable transcripts with photos, reactions, replies and effects; a cumulative archive that keeps messages deleted from the phone; people and automated senders kept apart; differently written numbers merged into one conversation.</li><li><b>Search:</b> offline, by words, dates, conversation, or sent/received; whole words with <code>*</code> and <code>?</code> wildcards, or regular expressions with a help page; photo previews; every match saved to CSV.</li><li><b>Reports:</b> contact summary, number history, haven't talked in a while, clickable activity over time, attachments with thumbnails (including HEIC photos), link library, edited messages with their earlier text, possible spam.</li><li><b>Exports and evidence:</b> what's new since the last export, export history, SHA-256 fingerprints, a <code>--verify</code> check, and a step-by-step Legal use guide.</li><li><b>Install:</b> one-command installers for Windows, Mac and Linux, with an optional daily run.</li></ul>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p>Free under the <a href="https://github.com/leducjjr/export-iphone-messages/blob/main/LICENSE">MIT license</a>, by
+      <a href="https://github.com/leducjjr">leducjjr</a>.</p>
+    <p>Not affiliated with Apple. iPhone and iMessage are trademarks of Apple Inc.</p>
+  </div>
+</footer>
+</body>
+</html>

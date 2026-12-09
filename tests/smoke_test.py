@@ -519,6 +519,18 @@ def main():
           "imported messages come back when the archive is rebuilt")
     check((imp_dir / "messages.jsonl").exists(), "the Imported_ folder is never cleaned up")
 
+    print("== website pages (Guide and What's new, made from README.md and CHANGELOG.md)")
+    site = subprocess.run([sys.executable, str(REPO / "tests" / "make_site_pages.py"), "--check"],
+                          capture_output=True, text=True)
+    check(site.returncode == 0, "docs/guide.html and docs/changes.html are up to date and every website link works "
+                                "(else run python tests/make_site_pages.py)" + ("\n" + site.stdout if site.returncode else ""))
+    idx = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
+    gh = re.findall(r'href="(https://github\.com/leducjjr/export-iphone-messages[^"]*)"', idx)
+    check(all(re.search(r"/(discussions|issues|blob/main/(LICENSE|install\.ps1|install\.sh))|export-iphone-messages$", u)
+              for u in gh) and "guide.html#" in idx and 'href="changes.html"' in idx,
+          "the website links to its own Guide and What's new pages, and to GitHub only for Issues, Discussions, "
+          "the license, the installers and the repo itself")
+
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))
     import export_iphone_messages as xm
