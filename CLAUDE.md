@@ -264,7 +264,10 @@ link to the Guide for detail. **`docs/guide.html` and `docs/changes.html` are ge
 `tests/make_site_pages.py` from README.md (every section but Development) and CHANGELOG.md: never edit
 them by hand; run `python tests/make_site_pages.py` after changing either file (`--check`, run by the smoke
 test, fails when they're stale or any website link/anchor/image is broken). Anchors follow GitHub's
-heading slugs, so `README.md#x` links map to `guide.html#x`. Website links go to these pages; GitHub only
+heading slugs, so `README.md#x` links map to `guide.html#x`. The same script writes `docs/sitemap.xml`
+(`SITE_PAGES`: add any new page there; a smoke check fails if a `docs/*.html` page is missing) and
+`docs/robots.txt` (hides `docs/*.md` and fonts; points to the sitemap, which is submitted in Google Search
+Console as a Domain property verified by a TXT record at Bluehost). Website links go to these pages; GitHub only
 for Issues, Discussions, LICENSE, the installers/scripts and the repo (smoke-tested). Reference: the same
 script in `leducjjr/hearthvault`. **At each release, add it to the "What's new" list** (newest first,
 three releases shown). The `// Copy buttons` script block is copied word for word from the

@@ -1,4 +1,4 @@
-"""Build the website's readable copies of the README and the changelog.
+"""Build the website's readable copies of the README and the changelog, plus sitemap.xml and robots.txt.
 
 Links into GitHub open the GitHub app (and its sign-in screen) on phones, so the website keeps its own
 copies: docs/guide.html (the README's user-facing sections) and docs/changes.html (CHANGELOG.md). They are
@@ -18,6 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 REPO = "https://github.com/leducjjr/export-iphone-messages"
+SITE = "https://exportiphonemessages.org/"    # the custom domain (docs/CNAME)
+SITE_PAGES = ("index.html", "guide.html", "changes.html")   # the pages listed in sitemap.xml
 SKIP_SECTIONS = {"Development"}                # README sections for contributors, not users
 SKIP_LINES = re.compile(r"^(<img |<br |\*\*Website:\*\*)")
 GITHUB_FILES = re.compile(r"^(LICENSE|install\.ps1|install\.sh|export_iphone_messages\.(py|bat|sh))$")
@@ -271,7 +273,15 @@ def pages():
     changes_body = (f'<p class="docnote">Every release, newest first. This is the same text as CHANGELOG.md on '
                     f'GitHub; the newest release is {version}.</p>\n'
                     f"<h1>What's new</h1>\n" + markdown(changes, "changes", {}))
+    urls = "".join(f"  <url><loc>{SITE}{'' if p == 'index.html' else p}</loc></url>\n" for p in SITE_PAGES)
+    sitemap = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
+    # Search engines may read everything but the notes for developers and the font files.
+    hidden = sorted(f"Disallow: /{f.name}\n" for f in DOCS.glob("*.md")) + ["Disallow: /fonts/\n"]
+    robots = "User-agent: *\n" + "".join(hidden) + f"\nSitemap: {SITE}sitemap.xml\n"
     return {
+        "sitemap.xml": sitemap,
+        "robots.txt": robots,
         "guide.html": frame("Guide", "How to install and use Export iPhone Messages: every feature, setup on "
                             "Windows, Mac and Linux, options, evidence and troubleshooting.", "guide", guide),
         "changes.html": frame("What's new", "Every Export iPhone Messages release and what changed.", "changes",

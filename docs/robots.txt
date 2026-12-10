@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /ROADMAP.md
+Disallow: /sms-db-notes.md
+Disallow: /fonts/
+
+Sitemap: https://exportiphonemessages.org/sitemap.xml

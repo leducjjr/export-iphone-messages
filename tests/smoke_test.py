@@ -524,6 +524,11 @@ def main():
                           capture_output=True, text=True)
     check(site.returncode == 0, "docs/guide.html and docs/changes.html are up to date and every website link works "
                                 "(else run python tests/make_site_pages.py)" + ("\n" + site.stdout if site.returncode else ""))
+    sm = (REPO / "docs" / "sitemap.xml").read_text(encoding="utf-8")
+    pages_on_site = sorted(p.name for p in (REPO / "docs").glob("*.html"))
+    check(all(("exportiphonemessages.org/" + ("" if p == "index.html" else p) + "<") in sm for p in pages_on_site)
+          and "Sitemap: https://exportiphonemessages.org/sitemap.xml" in (REPO / "docs" / "robots.txt").read_text(encoding="utf-8"),
+          "sitemap.xml lists every website page, and robots.txt points to it")
     idx = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
     gh = re.findall(r'href="(https://github\.com/leducjjr/export-iphone-messages[^"]*)"', idx)
     check(all(re.search(r"/(discussions|issues|blob/main/(LICENSE|install\.ps1|install\.sh))|export-iphone-messages$", u)
