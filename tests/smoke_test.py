@@ -524,6 +524,14 @@ def main():
                           capture_output=True, text=True)
     check(site.returncode == 0, "docs/guide.html and docs/changes.html are up to date and every website link works "
                                 "(else run python tests/make_site_pages.py)" + ("\n" + site.stdout if site.returncode else ""))
+    hp = (archive / "help.html").read_text(encoding="utf-8")
+    check("<a href='help.html'>Help</a>" in (archive / "index.html").read_text(encoding="utf-8")
+          and "id='helpSearch'" in hp and "id='helpBody'" in hp and 'id="encrypted-backups"' in hp
+          and "<img src=\"images/" not in hp and "loadHelp" not in hp and "helpResults" in hp,
+          "the archive has a Help page in the sidebar with the guide's text (no screenshots) and a search box")
+    guide = (REPO / "docs" / "guide.html").read_text(encoding="utf-8")
+    check(xe.HELP_SEARCH_JS.strip() in guide and 'id="helpSearch"' in guide and 'id="helpBody"' in guide,
+          "the website Guide uses the same Help search as the archive")
     sm = (REPO / "docs" / "sitemap.xml").read_text(encoding="utf-8")
     pages_on_site = sorted(p.name for p in (REPO / "docs").glob("*.html"))
     check(all(("exportiphonemessages.org/" + ("" if p == "index.html" else p) + "<") in sm for p in pages_on_site)

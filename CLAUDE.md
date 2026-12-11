@@ -150,6 +150,14 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    The label has no border or shadow because the stuck labels stack and those would darken.
    `.m,.ev` have `scroll-margin-top` so a linked message isn't hidden under the label.
    Search's conversation box matches a full name exactly (`EXACT`), otherwise by substring.
+   **Help page** (`help.html`, `help_page()`, sidebar group "Help"; adopted from Hearthvault's Help): the README's
+   user-facing text, built in so it works offline, with a search box. `HELP_HTML`/`HELP_VERSION` sit between the
+   `# <help-html>` markers and are **written by `tests/make_site_pages.py`** from README.md (no screenshots; changelog
+   and image links go to the website): never edit them by hand, re-run the script after any README change (the
+   smoke test's `--check` fails otherwise). Search is `HELP_SEARCH_JS` (between `# <help-search>` markers; the
+   generator copies it word for word into the website Guide): no AI, word stems with rarer words and heading words
+   counting more, sections = `#helpBody` h2/h3, lists whose every item starts with a link (the Features index) are
+   skipped, `?q=` pre-fills it. **Keep the README current with every user-visible change: it is the Help.**
    **Navigation**: every page has the left-side panel from `sidebar(prefix)` (prefix = path to the
    Archive: `''`, `'../'` for conversations, `'../Archive/'` for run folders), built from `NAV`
    (groups of pages; `@latest` = the newest run's what's new and folder, from `SITE['latest']`, set in

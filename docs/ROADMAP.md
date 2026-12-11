@@ -29,6 +29,7 @@ Status: **Done** · **Next** · **Planned**
 | – | **Conversation date panel** | Long transcripts get a right-hand panel of years and months (with counts) to jump to, Go to a day, Oldest/Newest, and the current month highlighted while scrolling. |
 | – | **Sticky date in transcripts** | Each day's date (with weekday) stays pinned at the top of a conversation while you scroll through that day. |
 | – | **Daily folder cleanup** | Daily folders older than 30 days are removed automatically, with safeguards. |
+| – | **Help inside the archive** | A searchable Help page in the sidebar (the guide, offline, no AI), with the same search on the website's Guide; adopted from Hearthvault. |
 
 ## Planned
 

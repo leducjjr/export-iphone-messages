@@ -85,6 +85,7 @@ def main():
              before=lambda: pg.evaluate("document.querySelector(\"aside.tl a[data-m='2024-06']\").closest('details').open=true;"
                                         "document.querySelector(\"aside.tl a[data-m='2024-06']\").click()"))
         shot((arch / "search_help.html").as_uri(), "search-help.png", 900)
+        shot((arch / "help.html").as_uri() + "?q=deleted%20from%20my%20phone", "help.png", 760)
         shot((arch / "spam.html").as_uri(), "spam.png", 360)
         b.close()
 

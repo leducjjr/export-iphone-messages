@@ -1,11 +1,12 @@
-"""Build the website's readable copies of the README and the changelog, plus sitemap.xml and robots.txt.
+"""Build the website's readable copies of the README and the changelog, plus sitemap.xml and robots.txt, and the
+archive's own Help page text (HELP_HTML in export_iphone_messages.py, between the <help-html> markers).
 
 Links into GitHub open the GitHub app (and its sign-in screen) on phones, so the website keeps its own
 copies: docs/guide.html (the README's user-facing sections) and docs/changes.html (CHANGELOG.md). They are
 made from README.md and CHANGELOG.md; never edit them by hand. Run after changing either file:
 
     python tests/make_site_pages.py            (writes the pages)
-    python tests/make_site_pages.py --check    (exit code 1 if they are out of date or a link is broken;
+    python tests/make_site_pages.py --check    (exit code 1 if anything is out of date or a link is broken;
                                                 the smoke test runs this)
 
 Standard library only.
@@ -16,6 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "export_iphone_messages.py"
 DOCS = ROOT / "docs"
 REPO = "https://github.com/leducjjr/export-iphone-messages"
 SITE = "https://exportiphonemessages.org/"    # the custom domain (docs/CNAME)
@@ -54,13 +56,14 @@ def link_target(url, page):
         return url
     path, _, anchor = url.partition("#")
     if not path:                                                       # #section of the README
-        return f"#{anchor}" if page == "guide" else f"guide.html#{anchor}"
+        return f"#{anchor}" if page in ("guide", "app") else f"guide.html#{anchor}"
     if path == "README.md":
-        return "guide.html" + (f"#{anchor}" if anchor else "")
+        return (f"#{anchor}" if anchor else "#") if page == "app" else "guide.html" + (f"#{anchor}" if anchor else "")
+    web = SITE if page == "app" else ""                                # the archive is offline: use the website
     if path == "CHANGELOG.md":
-        return "changes.html" + (f"#{anchor}" if anchor else "")
+        return web + "changes.html" + (f"#{anchor}" if anchor else "")
     if path.startswith("docs/"):
-        return path[5:]
+        return web + path[5:]
     if GITHUB_FILES.match(path):
         return f"{REPO}/blob/main/{path}"
     return None                                                        # other repo files: no link (text kept)
@@ -73,7 +76,7 @@ def inline(text, page):
         keep.append(s)
         return f"\x00{len(keep) - 1}\x00"
     t = re.sub(r"`([^`]+)`", lambda m: hold(f"<code>{html.escape(m.group(1), quote=False)}</code>"), text)
-    t = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: hold(
+    t = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: "" if page == "app" else hold(   # no screenshots offline
         f'<img src="{html.escape(link_target(m.group(2), page) or m.group(2))}" alt="{html.escape(m.group(1))}" '
         f'loading="lazy">'), t)
 
@@ -266,8 +269,13 @@ def pages():
                   for a, t in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', guide_body))
     guide = (f'<p class="docnote">This is the same text as the project\'s README on GitHub, for version {version}'
              f'{since}. Screenshots use made-up demo data.</p>\n'
-             f'<h1>Guide</h1>\n<nav class="toc" aria-label="Contents"><b>Contents</b><ol>{toc}</ol></nav>\n'
-             f'{guide_body}')
+             f'<h1>Guide</h1>\n'
+             '<input id="helpSearch" type="search" autocomplete="off" spellcheck="false"\n'
+             '  placeholder="Search the Guide, for example: messages deleted from my phone" aria-label="Search the Guide">\n'
+             '<div id="helpResults" class="helpresults" hidden aria-live="polite"></div>\n'
+             f'<nav class="toc" aria-label="Contents"><b>Contents</b><ol>{toc}</ol></nav>\n'
+             f'<div id="helpBody">\n{guide_body}\n</div>\n'
+             f'<script>{help_search_js()}</script>')
     changes = (ROOT / "CHANGELOG.md").read_text("utf-8")
     changes = re.sub(r"\A# .*\n", "", changes, count=1)
     changes_body = (f'<p class="docnote">Every release, newest first. This is the same text as CHANGELOG.md on '
@@ -287,6 +295,24 @@ def pages():
         "changes.html": frame("What's new", "Every Export iPhone Messages release and what changed.", "changes",
                               changes_body),
     }
+
+
+def help_search_js():
+    """The archive's Help search, copied from export_iphone_messages.py so both stay the same."""
+    code = SCRIPT.read_text("utf-8")
+    return re.search(r'HELP_SEARCH_JS = r"""\n(.*?)"""', code, re.S).group(1)
+
+
+def script_with_help():
+    """export_iphone_messages.py with HELP_HTML and HELP_VERSION rebuilt from README.md (images left out: the
+    archive is offline; links to the changelog and screenshots go to the website)."""
+    version, _ = versions()
+    body = markdown(readme_sections(), "app", {})
+    assert '"""' not in body and not body.endswith("\\"), "README text would break the Python string"
+    code = SCRIPT.read_text("utf-8")
+    new = (f'# <help-html> (written by tests/make_site_pages.py from README.md: don\'t edit by hand)\n'
+           f'HELP_VERSION = "{version}"\nHELP_HTML = r"""\n{body}\n"""\n# </help-html>')
+    return re.sub(r"# <help-html>.*?# </help-html>", lambda m: new, code, count=1, flags=re.S)
 
 
 def broken_links(built):
@@ -318,6 +344,13 @@ def main():
     check = "--check" in sys.argv
     built = pages()
     stale = []
+    code = script_with_help()
+    if code != SCRIPT.read_text("utf-8"):
+        if check:
+            stale.append("export_iphone_messages.py (Help text)")
+        else:
+            SCRIPT.write_text(code, "utf-8", newline="\n")
+            print("wrote", SCRIPT.relative_to(ROOT), "(Help text)")
     for name, text in built.items():
         path = DOCS / name
         if check:

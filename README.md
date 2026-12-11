@@ -45,6 +45,7 @@ makes thumbnails for iPhone HEIC photos; see [HEIC photo previews](#heic-photo-p
 - [Quick install](#quick-install) with one command, or [Windows setup](#one-time-setup-windows) by hand, [Mac and Linux](#mac-and-linux), [options](#options)
 - [Running on a schedule](#running-on-a-schedule-task-scheduler) with Task Scheduler or cron
 - [What changed in each release](CHANGELOG.md)
+- [Help inside the archive](#help-inside-the-archive), searchable and offline
 - [Troubleshooting a phone the PC doesn't see](#troubleshooting-the-pc-doesnt-see-the-iphone), [encrypted backups](#encrypted-backups) and [getting help](#getting-help-and-feedback)
 
 ## Quick install
@@ -150,6 +151,16 @@ are searchable, shown under each result, and included in the CSV.
 ![Search](docs/images/search.png)
 
 ![Search help](docs/images/search-help.png)
+
+### Help, inside the archive
+
+**Help** in the sidebar has this guide, built in so it works offline. Type a few words in its search
+box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts straight
+away, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI
+involved, so it can't make anything up. The same search is on the
+[website's Guide](https://exportiphonemessages.org/guide.html).
+
+![Help](docs/images/help.png)
 
 ### What's new since the last export
 

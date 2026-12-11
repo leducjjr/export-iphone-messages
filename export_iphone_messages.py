@@ -1564,6 +1564,401 @@ SEARCH_HELP_EXAMPLES = [
 ]
 
 
+# <help-search> (tests/make_site_pages.py copies this block into the website's Guide page)
+HELP_SEARCH_JS = r"""
+/* Help search, adapted from Hearthvault's: no AI, just the words typed matched to the Help sections (simple word
+   stems, rarer words counting more, words in a heading a little more). It can't invent anything and works offline.
+   The page needs #helpSearch (input), #helpResults (box) and #helpBody (the text: h2 topics, h3 parts). */
+(function () {
+  var STOP = new Set(('a about above after again all am an and any are as at be because been before being below between ' +
+    'both but by can could did do does doing down during each few for from further had has have having he her here hers ' +
+    'him his how i if in into is it its just me more most my no nor not now of off on once only or other our out over own ' +
+    'same she should so some such than that the their them then there these they this those through to too under until up ' +
+    'very was we were what when where which while who whom why will with would you your tell know please give show find ' +
+    'get make need want like also us one two new app program use using used way').split(' '));
+  function words(text) {
+    var out = new Set(), m = (text.toLowerCase().match(/[a-z0-9]+/g) || []);
+    m.forEach(function (w) {
+      if (w.length < 3 || STOP.has(w)) return;
+      var ends = ['ing', 'ies', 'es', 'ed', 's'];
+      for (var i = 0; i < ends.length; i++) {
+        var e = ends[i];
+        if (w.length > e.length + 2 && w.slice(-e.length) === e) { w = w.slice(0, -e.length) + (e === 'ies' ? 'y' : ''); break; }
+      }
+      out.add(w);
+    });
+    return out;
+  }
+  var sections = null;
+  function load() {
+    if (sections) return sections;
+    sections = [];
+    var topic = '', cur = null;
+    function start(title, at) { cur = { title: title, at: at, text: '', index: false }; sections.push(cur); }
+    Array.prototype.forEach.call(document.getElementById('helpBody').children, function (node) {
+      if (node.tagName === 'H2') { topic = node.textContent.trim(); start(topic, node); }
+      else if (node.tagName === 'H3') start((topic ? topic + ' › ' : '') + node.textContent.trim(), node);
+      else if (cur) {
+        cur.text += node.textContent + ' ';
+        // a list whose every item starts with a link is an index of other sections (the Features list): skip it
+        var items = node.tagName === 'UL' || node.tagName === 'OL' ? Array.prototype.slice.call(node.children) : [];
+        if (items.length > 3 && items.every(function (li) { var f = li.firstChild; return f && f.nodeName === 'A'; }))
+          cur.index = true;
+      }
+    });
+    sections = sections.filter(function (p) {
+      p.text = p.text.replace(/\s+/g, ' ').trim();
+      p.words = words(p.title + ' ' + p.text);
+      p.head = words(p.title);
+      return p.text.length > 0 && !p.index;
+    });
+    return sections;
+  }
+  function search(query, most) {
+    var q = words(query), all = load(), n = all.length, scored = [];
+    if (!q.size) return [];
+    all.forEach(function (s) {
+      var score = 0;
+      q.forEach(function (w) {
+        if (!s.words.has(w)) return;
+        var df = all.filter(function (x) { return x.words.has(w); }).length;
+        score += Math.log((n + 1) / (df + 0.5));
+        if (s.head.has(w)) score += 1;
+      });
+      if (score > 0) scored.push([score, s]);
+    });
+    return scored.sort(function (a, b) { return b[0] - a[0]; }).slice(0, most || 5).map(function (x) { return x[1]; });
+  }
+  function snippet(s, q) {
+    var parts = s.text.match(/[^.!?]+[.!?]*/g) || [s.text], best = null, bestN = -1;
+    parts.forEach(function (t) {
+      var n = 0; words(t).forEach(function (w) { if (q.has(w)) n++; });
+      if (n > bestN) { bestN = n; best = t; }
+    });
+    var t = (best || s.text).trim();
+    return t.length > 220 ? t.slice(0, 217) + '…' : t;
+  }
+  function draw() {
+    var box = document.getElementById('helpResults'), query = document.getElementById('helpSearch').value.trim();
+    box.textContent = '';
+    if (!query) { box.hidden = true; return; }
+    box.hidden = false;
+    var q = words(query), found = search(query);
+    if (!found.length) {
+      var p = document.createElement('p'); p.className = 'muted';
+      p.textContent = 'Nothing in Help matches those words. Try other words, or browse the topics below.';
+      box.appendChild(p); return;
+    }
+    found.forEach(function (s) {
+      var b = document.createElement('button'), t = document.createElement('b'), sp = document.createElement('span');
+      b.type = 'button'; b.className = 'helphit'; t.textContent = s.title; sp.textContent = snippet(s, q);
+      b.appendChild(t); b.appendChild(sp);
+      b.onclick = function () {
+        s.at.scrollIntoView({ block: 'start' });
+        s.at.classList.remove('flash'); void s.at.offsetWidth; s.at.classList.add('flash');
+      };
+      box.appendChild(b);
+    });
+  }
+  var input = document.getElementById('helpSearch');
+  input.addEventListener('input', draw);
+  var start = new URLSearchParams(location.search).get('q');
+  if (start) { input.value = start; draw(); }
+})();
+"""
+HELP_SEARCH_CSS = """
+#helpSearch{width:100%;max-width:40rem;font:inherit;font-size:16px;padding:10px 14px;border:1px solid #c9cfd8;
+  border-radius:10px;background:#fff;margin:6px 0 10px;box-sizing:border-box}
+.helpresults{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;max-width:46rem}
+.helphit{display:block;width:100%;box-sizing:border-box;text-align:left;padding:10px 14px;border-radius:10px;
+  background:#fff;border:1px solid #d6dbe2;cursor:pointer;font:inherit;color:inherit;white-space:normal}
+.helphit:hover,.helphit:focus-visible{border-color:#0a7cff}
+.helphit b{display:block;margin-bottom:2px}
+.helphit span{display:block;color:#556172;font-size:.92em;overflow-wrap:anywhere}
+.flash{animation:helpflash 2s ease-out}
+@keyframes helpflash{from{background:rgba(10,124,255,.15)}to{background:transparent}}
+"""
+# </help-search>
+
+# <help-html> (written by tests/make_site_pages.py from README.md: don't edit by hand)
+HELP_VERSION = "1.2.0"
+HELP_HTML = r"""
+<p>A repeatable, free export of iPhone <b>Messages</b> (iMessage, SMS, RCS) on a Windows PC (Mac and Linux work too; see <a href="#mac-and-linux">Mac and Linux</a>).</p>
+<p>It reads the local iPhone backup that Apple's <b>Apple Devices</b> app makes. Every message it has ever exported goes into one cumulative <b>archive</b>, with readable transcripts, offline search across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder with a "what's new since last time" report.</p>
+<p>No third-party software, no cloud service, Python standard library only. (On Mac and Linux, one optional add-on makes thumbnails for iPhone HEIC photos; see <a href="#heic-photo-previews">HEIC photo previews</a>.)</p>
+<h2 id="features">Features</h2>
+<p><b>Browse and search</b></p>
+<ul><li><a href="#all-conversations">All conversations</a>: one start page, people first, sortable and filterable</li><li><a href="#conversation-transcripts">Conversation transcripts</a> with photos, reactions, replies, effects and number changes; group members with their numbers; the date pinned at the top as you scroll</li><li><a href="#search-across-every-message">Search across every message</a>: whole words, wildcards or regular expressions (with a help page), dates, conversation; photo previews; save results as CSV</li><li><a href="#people-vs-automated">People vs. automated</a>: verification codes, alerts and businesses kept apart</li></ul>
+<p><b>Keep everything</b></p>
+<ul><li><a href="#exportsarchive-the-main-view">Cumulative archive</a>: every message ever exported, photos stored once</li><li><a href="#kept-after-deletion">Kept after deletion</a>: messages deleted from the phone stay, labelled</li><li><a href="#whats-new-since-the-last-export">What's new since the last export</a> and the <a href="#export-history">export history</a></li><li><a href="#each-runs-folder">Each run's folder</a>, with <a href="#automatic-cleanup-of-daily-folders">automatic cleanup</a> after 30 days</li></ul>
+<p><b>Reports</b></p>
+<ul><li><a href="#report-contact-number-history">Contact number history</a> and <a href="#report-contact-summary">contact summary</a></li><li><a href="#report-havent-talked-in-a-while">Haven't talked in a while</a> and <a href="#report-activity-over-time">activity over time</a></li><li><a href="#report-attachments">Attachments</a> with thumbnails, including <a href="#heic-photo-previews">HEIC photos</a></li><li><a href="#report-link-library">Link library</a>, <a href="#report-edited-messages">edited messages</a> with their earlier text, and <a href="#report-possible-spam">possible spam</a></li></ul>
+<p><b>Evidence</b></p>
+<ul><li><a href="#legal-use-guide">Legal use guide</a>: step-by-step page with your exports' fingerprints</li><li><a href="#using-exports-as-evidence">Using exports as evidence</a>: fingerprints, <code>--verify</code>, keeping a run's folder, and the limits</li></ul>
+<p><b>Running it</b></p>
+<ul><li><a href="#quick-install">Quick install</a> with one command, or <a href="#one-time-setup-windows">Windows setup</a> by hand, <a href="#mac-and-linux">Mac and Linux</a>, <a href="#options">options</a></li><li><a href="#running-on-a-schedule-task-scheduler">Running on a schedule</a> with Task Scheduler or cron</li><li><a href="https://exportiphonemessages.org/changes.html">What changed in each release</a></li><li><a href="#help-inside-the-archive">Help inside the archive</a>, searchable and offline</li><li><a href="#troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting a phone the PC doesn't see</a>, <a href="#encrypted-backups">encrypted backups</a> and <a href="#getting-help-and-feedback">getting help</a></li></ul>
+<h2 id="quick-install">Quick install</h2>
+<p><b>Windows:</b> open <b>PowerShell</b> (Start menu, type <i>PowerShell</i>), paste this line and press Enter. No administrator rights are needed.</p>
+<pre><code>irm https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.ps1 | iex</code></pre>
+<p>It walks you through everything:</p>
+<ol><li>Installs Python if needed (with winget, for your user only).</li><li>Offers to install Apple's <b>Apple Devices</b> app from the Microsoft Store.</li><li>Asks for a folder (default: <i>Documents\iPhone Messages Export</i>; a OneDrive folder works well) and downloads the script there.</li><li>Adds <b>Export iPhone Messages</b> and <b>iPhone Messages archive</b> shortcuts to the Start menu and desktop.</li><li>Offers to run the export every day (Task Scheduler).</li><li>If an iPhone backup is already on the PC, offers to run the first export and opens the archive.</li></ol>
+<p>Run the same line again to <b>update</b> to the newest version; your exports are never touched. The <a href="https://exportiphonemessages.org/changes.html">changelog</a> lists what changed in each release. To <b>remove</b> it, run the line and answer <b>U</b>: the program files, shortcuts and schedule are removed and your exports are kept.</p>
+<p><b>Mac or Linux:</b> paste this into Terminal (see <a href="#mac-and-linux">Mac and Linux</a> for the backup step):</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.sh | sh</code></pre>
+<p><i>Why not a downloadable .exe?</i> Windows 11's <b>Smart App Control</b> blocks programs that aren't digitally signed, and it can't be bypassed for one app, so an unsigned .exe would simply not run on many PCs. The installer only uses Python (which is signed) and the script itself, so it works with Smart App Control turned on. You can read the installers before running them: <a href="https://github.com/leducjjr/export-iphone-messages/blob/main/install.ps1">install.ps1</a>, <a href="https://github.com/leducjjr/export-iphone-messages/blob/main/install.sh">install.sh</a>.</p>
+<hr>
+<h2 id="feature-tour">Feature tour</h2>
+<p><i>Every screenshot uses made-up demo data, never real messages.</i></p>
+<h3 id="all-conversations">All conversations</h3>
+<p>The start page: a search box, what's new since the last run, and every conversation, with people listed first. A panel on the left of every page links to all the pages, grouped as <b>Messages</b>, <b>People &amp; numbers</b>, <b>Activity &amp; content</b>, and <b>Exports &amp; evidence</b>. It moves to the top on narrow screens and is left out when you print. Columns sort when clicked, and the filter box matches names or numbers. Counts show new messages and messages no longer on the phone.</p>
+<p></p>
+<h3 id="people-vs-automated">People vs. automated</h3>
+<p>Verification codes, alerts, toll-free numbers, sender IDs and system numbers are kept apart from people. Tick <b>Show automated</b> to see them. A conversation can be moved either way in <code>conversation_categories.csv</code>.</p>
+<p></p>
+<h3 id="conversation-transcripts">Conversation transcripts</h3>
+<p>Laid out like the Messages app: photos inline, reactions, replies, edits and effects.</p>
+<p>Each conversation opens with a <b>members table</b>: everyone in a group chat (or the contact, in a one-to-one chat) with their phone numbers or email addresses, written in a readable form such as <code>+1 (281) 555-0101</code>. Someone who isn't in your contacts shows as <i>(not in contacts)</i> next to their number. In group chats every message also shows who sent it and from which number.</p>
+<p></p>
+<p>A divider marks where a contact switched numbers. Each day starts with its date and weekday, and that date stays pinned at the top of the window while you scroll through the day, so you always know when the messages on screen were sent.</p>
+<p>Long conversations get a <b>date panel</b> on the right: every year and month with its message count. Click a month to jump to it, use <b>Go to a day</b>, or the <b>Oldest</b> and <b>Newest</b> buttons. As you scroll, the panel highlights the month you're reading. It's hidden on narrow windows and when printing.</p>
+<p></p>
+<p></p>
+<h3 id="search-across-every-message">Search across every message</h3>
+<p>Offline search with filters for conversation, people or automated, sent or received, and dates. Click a date to jump to that message. Words match <b>whole words</b> by default, so "cat" finds "cat" and "cat's" but not "location". Use <code>*</code> for any letters (<code>cat*</code> finds cats and catering) and <code>?</code> for one letter. Switch to <b>Anywhere in a word</b> to match parts of words, or <b>Regular expression</b> for patterns such as <code>\bcats?\b</code> or <code>\d{3}-\d{4}</code>. The <b>Search help &amp; pattern examples</b> page, linked next to the search box, explains each mode and lists ready-made patterns (phone numbers, amounts, dates, emails, links) with a <b>Try it</b> link for each. You don't need a search word: pick just a date range (and, for example, <b>Received</b>) to list every message from those days. <b>Save all matches as CSV</b> downloads every match, not only the first 500 shown. Photos and link previews show as thumbnails (untick <b>Previews</b> to hide them). <b>Edited messages only</b> lists edited messages; their earlier versions are searchable, shown under each result, and included in the CSV.</p>
+<p></p>
+<p></p>
+<h3 id="help-inside-the-archive">Help, inside the archive</h3>
+<p><b>Help</b> in the sidebar has this guide, built in so it works offline. Type a few words in its search box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts straight away, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI involved, so it can't make anything up. The same search is on the <a href="https://exportiphonemessages.org/guide.html">website's Guide</a>.</p>
+<p></p>
+<h3 id="whats-new-since-the-last-export">What's new since the last export</h3>
+<p>New messages, new conversations, number changes, numbers seen for the first time, and messages that disappeared from the phone since the previous run.</p>
+<p></p>
+<h3 id="kept-after-deletion">Kept after deletion</h3>
+<p>A message deleted from the phone stays in the archive, labelled with the date it was last seen.</p>
+<p></p>
+<h3 id="report-contact-number-history">Report: contact number history</h3>
+<p>Every number or email each contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card.</p>
+<p></p>
+<h3 id="report-contact-summary">Report: contact summary</h3>
+<p>Per contact: messages, first and last, busiest year, who usually starts conversations, typical reply times (yours and theirs), and messages they sent in group chats.</p>
+<p></p>
+<h3 id="report-havent-talked-in-a-while">Report: haven't talked in a while</h3>
+<p>People you used to text, longest silence first, with filters for how long and how many messages.</p>
+<p></p>
+<h3 id="report-activity-over-time">Report: activity over time</h3>
+<p>Messages per month (sent and received), a weekday-by-hour heatmap of when you text, and a yearly table. Hover for numbers, and pick one conversation to see just that person or group. Everything is clickable: a month opens a day-by-day chart for that month, a day or a heatmap square (say, Thursdays at 3 PM) opens those exact messages in Search, and <b>Go to a day</b> jumps straight to one date.</p>
+<p></p>
+<h3 id="report-attachments">Report: attachments</h3>
+<p>Every photo, video, voice message, link preview and file, with a clickable preview, its type, date, conversation and sender. Filter by type, by saved vs. iCloud-only, or by name. Photos show a thumbnail and videos their first frame (loaded as you scroll). iPhone HEIC photos show a JPEG thumbnail (see <a href="#heic-photo-previews">HEIC photo previews</a>). Other formats the browser can't display, such as some iPhone videos, show a labelled tile that still opens the file. iCloud-only items keep their name and date so they can be matched to iCloud for Windows.</p>
+<p></p>
+<h3 id="report-link-library">Report: link library</h3>
+<p>Every web link found in your messages, newest first, with the most-shared websites as one-click filters. Links open in a new tab; dates open the message.</p>
+<p></p>
+<h3 id="report-edited-messages">Report: edited messages</h3>
+<p>Every message that was edited after sending (iOS 16 and later), with the original wording, any versions in between, and the text as it reads now. Filter by text, by people or automated, and by who edited it. In the conversation itself, an edited message has an <b>Edited N times: show earlier text</b> link that opens the history in place. Also saved as <code>edits.csv</code>, and every message in <code>messages.csv</code> has an <code>earlier_text</code> column.</p>
+<p></p>
+<h3 id="legal-use-guide">Legal use guide</h3>
+<p>A step-by-step page in the archive for anyone who may need their messages as evidence: how to keep an export from being cleaned up, send its fingerprint to an attorney, check later that nothing changed, make PDF copies of conversations, and what to hand over. It lists every export with its fingerprint, a <b>Copy</b> button, an <b>Email it</b> link, and a <b>Copy check command</b> button with the exact command to paste. Details are in <a href="#using-exports-as-evidence">Using exports as evidence</a>.</p>
+<p></p>
+<h3 id="report-possible-spam">Report: possible spam</h3>
+<p>One-on-one senders who aren't in your contacts and whom you never answered, scored by how junk-like they look (email or international sender, a link, one-off, deleted). Verification codes and named sender IDs are left out. Includes how to block or report on the iPhone.</p>
+<p></p>
+<h3 id="export-history">Export history</h3>
+<p>Every run, newest first: when it ran, which backup it read, how many messages were new, number changes, messages gone from the phone, and links to that run's folder, what's-new report, summary and CSV. Runs whose folder was removed by the 30-day cleanup stay listed. A run that re-read the same backup as the one before is marked <i>same</i>, a reminder to back up the phone. Each run's <b>fingerprints</b> link opens its <code>integrity.json</code>, and <code>history.csv</code> lists every run's fingerprint.</p>
+<p></p>
+<h3 id="each-runs-folder">Each run's folder</h3>
+<p>Every run also leaves a small dated folder with links to the archive, its what's-new report and the CSV files.</p>
+<p></p>
+<h2 id="what-you-get">What you get</h2>
+<p>Open <b><code>exports/index.html</code></b>. It takes you to the archive.</p>
+<pre><code>exports/
+  index.html                  -&gt; opens Archive/index.html
+  Archive/                    all messages ever exported (updated every run)
+  Messages_YYYY-MM-DD_HHMMSS/ one small folder per run</code></pre>
+<h3 id="exportsarchive-the-main-view"><code>exports/Archive/</code>: the main view</h3>
+<p>Messages are added to the archive and never removed. If a message disappears from the phone (deleted, or removed by a setting such as "Keep Messages: 1 Year"), it stays in the archive with a <b>"no longer on phone"</b> label and the date it was last seen.</p>
+<div class="tablewrap"><table><thead><tr><th>File / folder</th><th>What it is</th></tr></thead><tbody><tr><td><code>index.html</code></td><td>Start here. Search box, what's-new banner, and every conversation (sortable, filterable). People are listed first; automated senders (verification codes, alerts) are in their own section. Columns show new messages and messages no longer on the phone.</td></tr><tr><td><code>search.html</code></td><td>Offline search across every message in the archive. Filters for conversation, people or automated, sent or received, and date range. Click a result to jump to that message.</td></tr><tr><td><code>conversations/*.html</code></td><td>One transcript per conversation, laid out like the Messages app, with photos, video and voice messages inline, plus reactions, replies, edits and effects. Each message shows which phone number was used, and a divider marks where a contact switched numbers.</td></tr><tr><td><code>attachments/&lt;conversation&gt;/</code></td><td>Photos, videos and files, stored <b>once</b> and renamed <code>YYYY-MM-DD_HHMMSS_&lt;original name&gt;</code>. A file is kept even if the phone later offloads it to iCloud.</td></tr><tr><td><code>attachments.html</code> / <code>attachments.csv</code></td><td><b>Attachments</b>: every photo, video, voice message and file with date, conversation, sender, type, and whether the file is saved in the archive or only in iCloud.</td></tr><tr><td><code>links.html</code> / <code>links.csv</code></td><td><b>Link library</b>: every web link in your messages, with website, sender and the message it came in.</td></tr><tr><td><code>spam.html</code> / <code>spam.csv</code></td><td><b>Possible spam</b>: unknown one-on-one senders you never answered, with a score and the reasons.</td></tr><tr><td><code>history.html</code> / <code>history.csv</code></td><td><b>Export history</b>: every run with its backup date, new messages, number changes, messages gone from the phone, warnings, and links to its folder and what's-new report. The log is kept in <code>archive.db</code>, so runs stay listed after their folder is cleaned up.</td></tr><tr><td><code>numbers.html</code> / <code>numbers.csv</code></td><td><b>Number history</b>: every number or email each saved contact has used with you, first and last use, which one is current, and numbers saved on more than one contact card (<code>shared_numbers.csv</code>).</td></tr><tr><td><code>contacts.html</code> / <code>contacts.csv</code></td><td><b>Contact summary</b>: per contact you've texted one-on-one: messages sent and received, first and last, busiest year, share of conversations you started, typical reply time (yours and theirs), and messages they sent in group chats.</td></tr><tr><td><code>quiet.html</code></td><td><b>Haven't talked in a while</b>: contacts sorted by time since the last message, with filters for how long and how many messages you used to exchange.</td></tr><tr><td><code>activity.html</code> / <code>activity.csv</code></td><td><b>Activity over time</b>: messages per month (sent and received), a weekday-by-hour heatmap, and a yearly table, for everyone or one conversation. <code>activity.csv</code> has monthly totals.</td></tr><tr><td><code>messages.csv</code></td><td>Every message in the archive, plus <code>on_phone</code>, <code>first_seen_export</code>, <code>last_seen_export</code> and <code>removed_from_phone_by</code>.</td></tr><tr><td><code>conversations.csv</code></td><td>One row per conversation: category, participants and numbers, counts, first and last message.</td></tr><tr><td><code>archive.db</code></td><td>The archive itself (SQLite). The HTML and CSV are regenerated from it on every run.</td></tr></tbody></table></div>
+<h3 id="exportsmessages_yyyy-mm-dd_hhmmss-one-per-run"><code>exports/Messages_YYYY-MM-DD_HHMMSS/</code>: one per run</h3>
+<p>These are lightweight: no photos or transcripts, which live in the archive.</p>
+<div class="tablewrap"><table><thead><tr><th>File</th><th>What it is</th></tr></thead><tbody><tr><td><code>index.html</code></td><td>Links to the archive, the what's-new report and the CSVs.</td></tr><tr><td><code>whats_new.html</code> / <code>whats_new.csv</code></td><td>Changes since the previous run: new messages, new conversations, contacts who started using a different number, numbers seen for the first time, and messages that are no longer on the phone.</td></tr><tr><td><code>messages.csv</code></td><td>Every message on the phone at the time of this backup, one record each. A message with line breaks spans several lines in a text editor but is still one record: count messages in Excel, or use the export's message count (<b>On phone</b> on the Export history page, or <code>messages_exported</code> in <code>export_summary.json</code>), not by counting lines. Attachment paths point into <code>../Archive/</code>.</td></tr><tr><td><code>conversations.csv</code>, <code>handles.csv</code></td><td>Conversations, and every phone number or email with its contact name, at the time of this backup.</td></tr><tr><td><code>raw/</code></td><td>Snapshot of the original <code>sms.db</code> and <code>AddressBook.sqlitedb</code> from that backup.</td></tr><tr><td><code>export_summary.txt</code> / <code>.json</code></td><td>Which backup was used, counts and warnings.</td></tr><tr><td><code>integrity.json</code></td><td>SHA-256 fingerprints of every file above, of the backup files that were read, and of the archive photos this run's messages refer to. See <a href="#using-exports-as-evidence">Using exports as evidence</a>.</td></tr></tbody></table></div>
+<h2 id="one-time-setup-windows">One-time setup (Windows)</h2>
+<p>The <a href="#quick-install">quick install</a> does all of this for you. These are the same steps by hand. On a Mac or Linux, see <a href="#mac-and-linux">Mac and Linux</a> instead.</p>
+<h3 id="1-get-the-files">1. Get the files</h3>
+<p>On the GitHub page, click <b>Code → Download ZIP</b>, unzip it, and put the folder wherever you want the exports to live. A OneDrive folder works well if you want to open them from several PCs. You only need two files: <code>export_iphone_messages.py</code> and <code>export_iphone_messages.bat</code> (<code>export_iphone_messages.sh</code> on Mac or Linux).</p>
+<h3 id="2-make-sure-python-39-or-newer-is-installed">2. Make sure Python 3.9 or newer is installed</h3>
+<p>Open <b>Command Prompt</b> (press the Windows key, type <code>cmd</code>, press Enter) or <b>PowerShell</b>, and run:</p>
+<pre><code>py --version</code></pre>
+<div class="tablewrap"><table><thead><tr><th>What you see</th><th>Meaning</th></tr></thead><tbody><tr><td><code>Python 3.12.4</code> (any 3.9 or higher)</td><td>You're set. Skip to step 3.</td></tr><tr><td><code>Python 3.8.x</code> or older</td><td>Too old. Install a newer version below.</td></tr><tr><td><code>'py' is not recognized…</code></td><td>Python isn't installed. Also try <code>python --version</code>. If that opens the Microsoft Store or prints nothing, it's only a Windows placeholder, so install Python below.</td></tr></tbody></table></div>
+<p>Other useful checks:</p>
+<pre><code>py -0p                  (lists every Python version installed, with its location)
+where python            (shows which python.exe Windows finds first)</code></pre>
+<p><b>Install Python with winget</b> (built into Windows 10 and 11):</p>
+<pre><code>winget --version                                   (confirms winget is available)
+winget search Python.Python                        (lists the Python versions you can install)
+winget show --id Python.Python.3.13 --versions     (shows the exact releases of one version)
+winget install --id Python.Python.3.13 -e          (installs it; use the newest 3.x from the search)</code></pre>
+<p>Accept the source agreement if asked (type <code>Y</code>). Windows may show a permission prompt during the install. When it finishes, <b>close the window, open a new one</b>, and run <code>py --version</code> again.</p>
+<p>To update later: <code>winget upgrade --id Python.Python.3.13 -e</code>.</p>
+<p><b>No winget?</b> Download the installer from <a href="https://www.python.org/downloads/windows/">https://www.python.org/downloads/windows/</a>. On the first screen, tick <b>Add python.exe to PATH</b> and keep the <b>py launcher</b> option selected.</p>
+<p>The script uses only Python's built-in libraries, so nothing else needs installing.</p>
+<h3 id="3-install-apple-devices">3. Install Apple Devices</h3>
+<p><b>Apple Devices</b> is Apple's free Windows app for backing up, updating and syncing an iPhone. It replaced iTunes for device management on Windows.</p>
+<ol><li>Open the <b>Microsoft Store</b> app (Start menu → type <i>Microsoft Store</i>).</li><li>Search for <b>Apple Devices</b>. Check that the publisher is <b>Apple Inc.</b></li><li>Click <b>Get</b> (or <b>Install</b>) and wait for it to finish.</li></ol>
+<p>Notes:</p>
+<ul><li>It's only offered through the Microsoft Store and needs <b>Windows 10 or later</b>. Apple's own instructions: <a href="https://support.apple.com/guide/devices-windows/mchl5ded2763/windows">Install the Apple Devices app on Windows</a>.</li><li>If the installer stays on "Retrieving information from the Microsoft Store…", open the Store app itself and click <b>Get</b> there, rather than using the installer downloaded from the Store website.</li><li>If <b>iTunes</b> is also installed, use Apple Devices for backups. The script finds backups from either app (iTunes keeps them in <code>%APPDATA%\Apple Computer\MobileSync\Backup</code>).</li><li>If your PC can't run Apple Devices, iTunes for Windows also works: the script reads its backups too.</li></ul>
+<h3 id="4-back-up-the-iphone-to-the-pc">4. Back up the iPhone to the PC</h3>
+<ol><li><b>Connect the iPhone with a cable that carries data</b> (see <a href="#troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting: the PC doesn't see the iPhone</a>).</li><li><b>Unlock the phone.</b> When it asks <b>Trust This Computer?</b>, tap <b>Trust</b> and enter your passcode.</li><li>Open Apple Devices and click your iPhone in the sidebar. On the <b>General</b> page:<ul><li>choose <b>Back up all of the data on your iPhone to this computer</b></li><li>leave <b>Encrypt local backup</b> <b>unchecked</b> (the script can't read encrypted backups; if Apple Devices asks <i>Do you want backups to be encrypted?</i>, choose <b>Don't Encrypt</b>. To keep an encrypted backup too, see <a href="#encrypted-backups">Encrypted backups</a>)</li><li>click <b>Back Up Now</b> and wait. The first backup can take a while.</li></ul></li><li>When it's done, <b>Last backup to this computer</b> shows today's date.</li><li>If you use <i>Messages in iCloud</i>, first scroll back in an old conversation on the phone so the full history has downloaded.</li></ol>
+<p>The backup goes to <code>%USERPROFILE%\Apple\MobileSync\Backup\&lt;device-id&gt;\</code>. The script finds it by itself.</p>
+<h2 id="mac-and-linux">Mac and Linux</h2>
+<p>The script itself runs anywhere Python 3.9+ runs. Only the setup and the launcher differ: use <code>export_iphone_messages.sh</code> instead of the <code>.bat</code>.</p>
+<pre><code>chmod +x export_iphone_messages.sh     # first time only
+./export_iphone_messages.sh</code></pre>
+<p>Check Python with <code>python3 --version</code>. If it's missing or older than 3.9, install it from <a href="https://www.python.org/downloads/">python.org</a> (Mac) or your package manager (Linux).</p>
+<p><b>Mac.</b> Back up in <b>Finder</b>: connect the iPhone, select it in the sidebar, choose <i>Back up all of the data on your iPhone to this Mac</i>, leave <i>Encrypt local backup</i> off, and click <i>Back Up Now</i>. The script finds the backup in <code>~/Library/Application Support/MobileSync/Backup</code>. macOS hides that folder from Terminal until you allow it: <b>System Settings &gt; Privacy &amp; Security &gt; Full Disk Access</b>, turn on Terminal (or your terminal app), then reopen Terminal. The script tells you if this is the problem.</p>
+<p><b>Linux.</b> There's no Apple app, so make the backup with the free <a href="https://libimobiledevice.org/">libimobiledevice</a> tools, for example on Ubuntu or Debian:</p>
+<pre><code>sudo apt install libimobiledevice-utils usbmuxd
+idevicepair pair                          # tap "Trust" on the phone
+idevicebackup2 backup --full ~/iphone-backup
+./export_iphone_messages.sh --backup ~/iphone-backup/&lt;device-id&gt;</code></pre>
+<p>The first backup must be unencrypted; if the phone has backup encryption turned on, run <code>idevicebackup2 encryption off &lt;password&gt;</code> first. Support for brand-new iOS versions can lag behind Apple's own apps, so if pairing or backup fails, update libimobiledevice.</p>
+<p><b>Scheduling.</b> Instead of Task Scheduler, use cron (<code>crontab -e</code>), for example every day at 7 PM: <code>0 19 * * * /path/to/export_iphone_messages.sh</code>. The Mac and Linux launcher never waits for a key press, so <code>--scheduled</code> isn't needed.</p>
+<h2 id="running-it">Running it</h2>
+<p>Double-click <b><code>export_iphone_messages.bat</code></b>. It finds the newest backup and writes to <code>.\exports\</code> next to the script. When it finishes, open <b><code>exports\index.html</code></b>.</p>
+<p>When you double-click it, the window stays open for up to 2 minutes so you can read the summary (press any key to close it sooner). Typed in an open Command Prompt window, it returns straight away. Scheduled runs never wait (see <a href="#running-on-a-schedule-task-scheduler">Running on a schedule</a>).</p>
+<p>Each run updates the archive and adds a new small folder. Apple Devices keeps only <b>one</b> backup per device and overwrites it each time, so the archive is the only place that keeps messages that have since been deleted from the phone. <b>Never delete the <code>Archive</code> folder.</b></p>
+<h3 id="automatic-cleanup-of-daily-folders">Automatic cleanup of daily folders</h3>
+<p>Daily <code>Messages_*</code> folders older than <b>30 days</b> are deleted at the end of each run. Their messages are already in the archive. As safeguards:</p>
+<ul><li>the <b>newest 5</b> daily folders are always kept, however old they are</li><li>a folder is only deleted if <b>every message in it is already in the archive</b>; otherwise it's kept and listed in the summary</li><li>only folders named <code>Messages_YYYY-MM-DD_HHMMSS</code> are touched, and their age comes from the date in the name, not file times (which OneDrive changes)</li></ul>
+<p>Change the period with <code>--keep-days 60</code>, or turn cleanup off with <code>--keep-days 0</code>.</p>
+<p>If the <code>Archive</code> folder is ever lost, the next run rebuilds it from the remaining daily folders. Photos are stored only in the archive, so they can't be recovered this way.</p>
+<h3 id="options">Options</h3>
+<p>Add these after the file name in the <code>.bat</code> (or <code>.sh</code>), or run <code>py export_iphone_messages.py --help</code>.</p>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>--output-root PATH</code></td><td>Where the <code>Archive</code> and <code>Messages_*</code> folders go (the <code>.bat</code> uses <code>.\exports</code>).</td></tr><tr><td><code>--backup PATH</code></td><td>Use a specific backup folder instead of the newest one, for example <code>%USERPROFILE%\Apple\MobileSync\Backup\&lt;device-id&gt;</code>.</td></tr><tr><td><code>--since YYYY-MM-DD</code></td><td>Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run.</td></tr><tr><td><code>--no-attachments</code></td><td>Don't copy photos, videos or files, which makes it much faster and smaller.</td></tr><tr><td><code>--no-thumbnails</code></td><td>Don't make JPEG thumbnails for HEIC photos.</td></tr><tr><td><code>--no-compare</code></td><td>Skip the what's-new comparison with the previous export.</td></tr><tr><td><code>--keep-days N</code></td><td>Delete daily folders older than N days (default 30; <code>0</code> = keep all).</td></tr><tr><td><code>--categories PATH</code></td><td>Category overrides file. Default: <code>conversation_categories.csv</code> next to the script.</td></tr><tr><td><code>--scheduled</code></td><td>Never wait at the end, even when the window is visible. Use this from Task Scheduler.</td></tr><tr><td><code>--list-backups</code></td><td>List the backups found and exit.</td></tr><tr><td><code>--verify FOLDER</code></td><td>Check a <code>Messages_*</code> folder against its fingerprints and exit (see <a href="#using-exports-as-evidence">Using exports as evidence</a>).</td></tr></tbody></table></div>
+<h3 id="heic-photo-previews">HEIC photo previews</h3>
+<p>iPhones save most photos as HEIC, which Chrome, Edge and Firefox can't show, so the script makes a small JPEG thumbnail of each saved HEIC photo in <code>Archive\thumbs\</code>. The first run can take a few minutes for thousands of photos. Later runs only convert new photos. The thumbnails appear on the attachments page and in the conversations, and clicking one opens the original photo.</p>
+<ul><li><b>Windows:</b> nothing to install. The script uses Windows' own photo decoder, the same one the Photos app uses. It needs <b>HEIF Image Extensions</b> and <b>HEVC Video Extensions</b> from the Microsoft Store, which most PCs already have. If they're missing, the run says so.</li><li><b>Mac and Linux:</b> install two free packages once (Python 3.11 or newer): <code>python3 -m pip install pillow pillow-heif</code>.</li></ul>
+<p>Without a decoder, the run prints a one-line tip and carries on, and HEIC photos show as a labelled tile. Use <code>--no-thumbnails</code> to skip this step.</p>
+<p><b>Windows Smart App Control.</b> On PCs with Smart App Control turned on, Windows blocks the pillow-heif package ("Part of this app has been blocked") because its files aren't digitally signed. You don't need pillow-heif on Windows, so you can ignore that or uninstall it with <code>py -m pip uninstall pillow-heif</code>.</p>
+<h3 id="running-on-a-schedule-task-scheduler">Running on a schedule (Task Scheduler)</h3>
+<p><b>With the Task Scheduler window:</b></p>
+<ol><li>Open <b>Task Scheduler</b> → <b>Create Basic Task…</b>, give it a name such as <i>iPhone Messages export</i>, and choose <b>Daily</b> and a time.</li><li>Action: <b>Start a program</b>.<ul><li><i>Program/script</i>: the full path to <code>export_iphone_messages.bat</code></li><li><i>Add arguments</i>: <code>--scheduled</code></li><li><i>Start in</i>: the folder that contains the <code>.bat</code></li></ul></li><li>Finish. To test it, right-click the task and choose <b>Run</b>, then check that a new <code>exports\Messages_…</code> folder appeared.</li></ol>
+<p><b>Or set it up with PowerShell.</b> Open PowerShell (no admin rights needed), change the first line to the folder that contains <code>export_iphone_messages.bat</code>, and paste the whole block. <code>$env:OneDrive</code> is your OneDrive folder; for a folder elsewhere, write the full path, such as <code>"C:\Tools\export_iphone_messages"</code>.</p>
+<pre class="lang-powershell"><code>$folder   = "$env:OneDrive\export_iphone_messages"   # folder containing the .bat
+if (-not (Test-Path "$folder\export_iphone_messages.bat")) { throw "export_iphone_messages.bat not found in $folder" }
+$action   = New-ScheduledTaskAction -Execute "$folder\export_iphone_messages.bat" `
+              -Argument "--scheduled" -WorkingDirectory $folder
+$trigger  = New-ScheduledTaskTrigger -Daily -At "9:00 PM"
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+              -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+Register-ScheduledTask -TaskName "iPhone Messages export" -Action $action -Trigger $trigger `
+              -Settings $settings -Description "Daily export of iPhone Messages from the local backup"</code></pre>
+<ul><li><code>-At "9:00 PM"</code>: pick a time when the PC is usually on. <code>-StartWhenAvailable</code> runs a missed export as soon as the PC is next on.</li><li>The task runs as you, while you're signed in, so a console window briefly appears when it runs.</li></ul>
+<p>Useful commands afterwards:</p>
+<pre class="lang-powershell"><code>Start-ScheduledTask -TaskName "iPhone Messages export"                 # run it now, as a test
+Get-ScheduledTaskInfo -TaskName "iPhone Messages export"               # last run time and result (0 = success)
+Set-ScheduledTask -TaskName "iPhone Messages export" `
+    -Trigger (New-ScheduledTaskTrigger -Daily -At "6:00 AM")           # change the time
+Disable-ScheduledTask -TaskName "iPhone Messages export"               # pause it
+Enable-ScheduledTask  -TaskName "iPhone Messages export"               # resume it
+Unregister-ScheduledTask -TaskName "iPhone Messages export" -Confirm:$false   # remove it</code></pre>
+<p>After a test run, check that a new <code>exports\Messages_…</code> folder appeared and that <code>Get-ScheduledTaskInfo</code> shows <code>LastTaskResult : 0</code>.</p>
+<p>The script can't make the iPhone back up. Apple Devices has no command for that, so an export only contains what was in the <b>last backup</b>. Keep backups current by connecting the phone regularly, or turn on <b>Show this iPhone when on Wi-Fi</b> in Apple Devices so the phone can sync over Wi-Fi while the app is running. Each export's summary warns when the backup is more than a day old. If nothing changed, the run simply reports no new messages.</p>
+<h2 id="encrypted-backups">Encrypted backups</h2>
+<p>The script reads only <b>unencrypted</b> backups. An encrypted backup also saves your passwords, Health and HomeKit data, so you may want one for restoring the phone. Before deciding, know this:</p>
+<p><b>Apple Devices (and Finder on a Mac) keeps one backup per phone, in one folder.</b> Turning on <i>Encrypt local backup</i> makes the next backup replace the unencrypted one. From then on the export stops with "This backup is encrypted" and nothing new reaches the archive. The archive itself is safe; it just stops growing.</p>
+<p>You can have both. Pick one of these:</p>
+<p><b>Option 1: iCloud Backup for restoring, a local unencrypted backup for the archive (simplest).</b> Turn on iCloud Backup on the phone (<i>Settings &gt; [your name] &gt; iCloud &gt; iCloud Backup</i>). iCloud backups are encrypted by Apple, and restoring a phone from one brings back what an unencrypted computer backup leaves out. Keep the backup on the computer unencrypted for this tool.</p>
+<p><b>Option 2: an occasional encrypted copy, kept somewhere else.</b> For example once a month:</p>
+<ol><li>In Apple Devices, tick <b>Encrypt local backup</b>, set a password <b>you won't lose</b> (without it the backup can't be restored), and click <b>Back Up Now</b>.</li><li>When it finishes, close Apple Devices. Copy the phone's whole backup folder, for example <code>%USERPROFILE%\Apple\MobileSync\Backup\00008150-...</code>, to somewhere <b>outside</b> the <code>Backup</code> folder, such as <code>Documents\iPhone encrypted backup 2026-12</code>. Copy, don't move.</li><li>Open Apple Devices again, untick <b>Encrypt local backup</b> (it asks for the password), and click <b>Back Up Now</b>. The regular folder now holds an unencrypted backup again, and the daily export carries on.</li></ol>
+<p>To restore the phone from the encrypted copy later, put that folder back into the <code>Backup</code> folder first (rename or move the current one aside), then use <b>Restore Backup</b> in Apple Devices.</p>
+<p>Keep encrypted copies out of the <code>Backup</code> folder: the script uses the newest backup it finds there, and stops if that one is encrypted. On a Mac the folder is <code>~/Library/Application Support/MobileSync/Backup</code>; on Linux, <code>idevicebackup2 encryption on|off</code> switches encryption.</p>
+<h2 id="using-exports-as-evidence">Using exports as evidence</h2>
+<p>Message exports can matter in legal matters such as custody, employment, harassment or contract disputes. The archive's <b>Legal use guide</b> page (<code>Archive\evidence.html</code>, linked from every page) walks through these steps with your own exports, fingerprints and ready-to-paste commands. This tool helps you <b>find and organise</b> messages, and it records fingerprints so you can show later that an export hasn't been changed. It is not legal advice, and it is not a forensic tool. Ask your attorney what they need before relying on it.</p>
+<h3 id="what-each-run-records">What each run records</h3>
+<p>Every run writes <b><code>integrity.json</code></b> into its <code>Messages_*</code> folder, with:</p>
+<ul><li>the date and time of the export, the computer's name, the phone's name, model, iOS version and device ID, and when the backup was made</li><li>a <b>SHA-256 fingerprint</b> of every file in the run folder (<code>messages.csv</code>, the <code>raw/</code> database copies, the what's-new report, the summary)</li><li>fingerprints of the backup files that were read (<code>sms.db</code>, the address book, <code>Manifest.db</code>, <code>Info.plist</code>, <code>Manifest.plist</code>), and whether the <code>raw/</code> copies were identical to them</li><li>fingerprints of the archive photos and files this run's messages refer to (also kept in <code>Archive\attachment_hashes.csv</code>)</li><li>the fingerprint of the script itself, so you can show which version made the export</li></ul>
+<p>A fingerprint is a 64-character code calculated from a file's exact contents. Changing even one character of the file gives a completely different code. At the end of each run the script prints the fingerprint of <code>integrity.json</code> itself, and the <a href="#export-history">export history</a> keeps it.</p>
+<h3 id="checking-a-folder-later">Checking a folder later</h3>
+<pre><code>py export_iphone_messages.py --verify "exports\Messages_2026-12-04_113743"</code></pre>
+<p>It recalculates every fingerprint and lists any file that is <b>CHANGED</b> or <b>MISSING</b>:</p>
+<pre><code>Checking exports\Messages_2026-12-04_113743
+  Fingerprint of integrity.json: 6ff1c964d2313a92...
+  At export time, raw/sms.db was identical to the backup file.
+  15 file(s) unchanged, 0 changed, 0 missing.
+  RESULT: every file matches its recorded fingerprint.</code></pre>
+<p>Anyone can also check a single file without this script: in PowerShell, <code>Get-FileHash "raw\sms.db"</code> (SHA-256 is the default), or on a Mac, <code>shasum -a 256 raw/sms.db</code>. Compare the result with the value in <code>integrity.json</code>.</p>
+<h3 id="keeping-a-runs-folder">Keeping a run's folder</h3>
+<p>Daily folders are deleted after 30 days. To keep one for good, create an empty file named <b><code>KEEP</code></b> inside it: in File Explorer, right-click inside the folder, choose <b>New &gt; Text Document</b>, and name it <code>KEEP</code> (a hidden <code>.txt</code> ending is fine). The cleanup never deletes a folder that has one. You can also copy the whole folder somewhere safe, such as a USB drive. Fingerprints don't depend on where the files are.</p>
+<h3 id="making-it-stronger">Making it stronger</h3>
+<p>A fingerprint proves the files haven't changed <b>since it was recorded</b>. It doesn't prove when it was recorded, because whoever controls the computer could redo the export. To pin down the date, send the run's fingerprint (the last lines of the output, or the <code>integrity_sha256</code> column in <code>Archive\history.csv</code>) to someone else right away, for example by email to your attorney or to yourself at a different provider. Their copy is independent proof that those exact files existed by then.</p>
+<h3 id="what-it-cant-show">What it can't show</h3>
+<ul><li>Messages deleted from the phone before a backup was made were never exported. The archive only keeps what it has seen.</li><li>An unsent message keeps no text, and edit history is only what the phone kept.</li><li>Photos that live only in iCloud aren't in the backup. They're listed by name only.</li><li>The HTML pages and CSV files are readable copies made from the database. The strongest record is the <code>raw\sms.db</code> copy, together with its fingerprint and the fact that it matched the backup.</li><li>A court or the other side may still ask for a forensic extraction made directly from the phone.</li></ul>
+<h2 id="people-vs-automated-1">People vs. automated</h2>
+<p>Conversations are sorted automatically:</p>
+<ul><li><b>Automated:</b> short codes (for example <code>55555</code>), sender IDs with letters, toll-free numbers (800, 833, 844, 855, 866, 877, 888), carrier or system numbers (including any number of 12 or more digits without a <code>+</code> country code, even if it's saved as a contact), and unknown email senders you never replied to.</li><li><b>People:</b> everything else, including all group chats.</li></ul>
+<p>To move a conversation, copy <code>conversation_categories.example.csv</code> to <code>conversation_categories.csv</code> and add rows:</p>
+<pre><code>match,category
+Example Plumbing Co,automated
++18005551234,automated
+55555,people</code></pre>
+<p><code>match</code> can be the conversation name or any phone number or email in it, in any format. Your <code>conversation_categories.csv</code> is ignored by git because it contains real names and numbers.</p>
+<h2 id="troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting: the PC doesn't see the iPhone</h2>
+<p>Symptom: you plug in the phone, it charges, but Apple Devices still shows <i>Connect a Device</i> and the phone never asks <i>Trust This Computer?</i></p>
+<h3 id="1-the-cable-charging-only-vs-data-cables">1. The cable: charging-only vs. data cables</h3>
+<p>Many USB cables, especially cheap ones and the ones bundled with chargers, power banks, earbuds and gadgets, only carry <b>power</b>. They have no data wires, so the phone charges but the PC never sees it. This is the most common cause.</p>
+<ul><li><b>Apple's own cables carry data.</b> The USB-C cable that comes with USB-C iPhones (iPhone 15 and later) supports charging <b>and</b> data at USB 2 speed, which is plenty for backups (<a href="https://support.apple.com/105099">Apple: Charge and connect with the USB-C connector on your iPhone</a>). Apple's Lightning cables for older iPhones also carry data. An Apple cable that doesn't work is usually damaged; try another one.</li><li><b>Third-party cables vary.</b> Hints that a cable carries data:<ul><li>it's labelled with a data speed (<i>480 Mbps</i>, <i>5/10/20/40 Gbps</i>, <i>USB 3</i>, <i>SuperSpeed</i>) or a Thunderbolt logo; a wattage alone (<i>60W</i>, <i>100W</i>) says nothing about data</li><li>its USB-A end has a <b>blue</b> tongue or extra contacts (USB 3), which always carry data</li><li>it's thick and well made rather than very thin</li></ul></li><li><b>The quickest test:</b> unlock the phone and plug it in. If <i>Trust This Computer?</i> appears, the cable carries data.</li><li><b>A USB cable tester</b> (about $15, LED boards that show which wires are connected) can sort a drawer of cables: if the <b>D+ / D−</b> pins (A6/A7 on USB-C boards) light up, the cable carries data.</li></ul>
+<h3 id="2-the-port">2. The port</h3>
+<ul><li>Plug <b>directly into the PC</b>. Avoid hubs, docks, monitor ports, keyboard ports and front-panel ports. A port on the back of a desktop is most reliable.</li><li>Try a different port. USB 3 ports (often blue, or marked <i>SS</i>) work fine; USB 2 ports do too.</li></ul>
+<h3 id="3-the-phone">3. The phone</h3>
+<ul><li><b>Unlock it</b> before plugging in, and keep it unlocked until <i>Trust This Computer?</i> appears. A locked iPhone may refuse data connections.</li><li>If you tapped <b>Don't Trust</b> by mistake: on the iPhone, <b>Settings → General → Transfer or Reset iPhone → Reset → Reset Location &amp; Privacy</b>, then plug in again.</li></ul>
+<h3 id="4-windows-and-the-apple-devices-app">4. Windows and the Apple Devices app</h3>
+<ul><li><b>Restart the PC</b> after installing Apple Devices. Its background service and USB driver sometimes don't start until a reboot.</li><li>Open <b>Device Manager</b> (right-click Start) with the phone plugged in:<ul><li><i>Apple iPhone</i> under <b>Portable Devices</b>, or <i>Apple Mobile Device USB Driver</i> under <b>Universal Serial Bus devices</b>: Windows sees the phone. Restart Apple Devices.</li><li>The same with a <b>yellow warning icon</b>: the driver didn't install. Uninstall and reinstall Apple Devices from the Microsoft Store, then restart.</li><li><b>Nothing appears at all</b>, even under <i>Other devices</i>: almost always the cable or the port.</li></ul></li><li>Update Windows (<b>Settings → Windows Update</b>) and Apple Devices (<b>Microsoft Store → Library → Get updates</b>).</li></ul>
+<h3 id="backing-up-over-wi-fi">Backing up over Wi-Fi</h3>
+<p>After one successful cable connection, you can tick <b>Show this iPhone when on Wi-Fi</b> in Apple Devices. The phone can then sync when it's on the same network as the PC and Apple Devices is open. This is handy for scheduled exports.</p>
+<h2 id="good-to-know">Good to know</h2>
+<ul><li><b>Encrypted backups aren't supported.</b> Turn encryption off in Apple Devices and back up again. To keep an encrypted backup as well, see <a href="#encrypted-backups">Encrypted backups</a>.</li><li><b>"Not in backup" attachments:</b> with Messages in iCloud, older photos may live only in iCloud. The transcript lists them by name. iCloud for Windows can download the photo library separately.</li><li><b>Empty placeholder rows:</b> some databases contain blocks of rows with no date, text or attachment, usually left over from moving between phones. They're skipped and counted in the summary.</li><li><b>Phone number spellings:</b> <code>8325550123</code>, <code>18325550123</code> and <code>+18325550123</code> are treated as the same number, so their threads merge into one conversation, as on the phone.</li><li><b>Disk space:</b> photos are stored once in the archive. Each daily folder holds a copy of the messages database (<code>raw/</code>), so old daily folders are cleaned up after 30 days (see above).</li><li><b>Privacy:</b> exports contain your private messages. Keep them out of this repository (<code>exports/</code> is git-ignored) and be careful where they sync.</li></ul>
+<h2 id="getting-help-and-feedback">Getting help and feedback</h2>
+<ul><li><b>Questions or setup help:</b> ask in <a href="https://github.com/leducjjr/export-iphone-messages/discussions">Discussions</a>.</li><li><b>Something broken:</b> open a <a href="https://github.com/leducjjr/export-iphone-messages/issues/new/choose">bug report</a>.</li><li><b>Ideas:</b> open a <a href="https://github.com/leducjjr/export-iphone-messages/issues/new/choose">feature idea</a>.</li><li><b>Security problems:</b> report them <a href="https://github.com/leducjjr/export-iphone-messages/security/advisories/new">privately</a> (see SECURITY.md).</li></ul>
+<p><b>Everything posted on GitHub is public.</b> Your exports hold your private messages and other people's names and phone numbers, so never post screenshots of your own archive or attach exported files. The text from the export window, with names and numbers replaced by <code>XXX</code>, is usually all that's needed. More in CONTRIBUTING.md.</p>
+<h2 id="license">License</h2>
+<p><a href="https://github.com/leducjjr/export-iphone-messages/blob/main/LICENSE">MIT</a>: free to use, copy, change and share, including commercially, as long as the copyright and license notice stay with it. The software comes <b>without any warranty</b>: check important exports yourself, and see <a href="#using-exports-as-evidence">Using exports as evidence</a> for what it can and can't show.</p>
+<h2 id="acknowledgements">Acknowledgements</h2>
+<ul><li><a href="https://github.com/chcbz">chcbz</a> pointed out that "one row per message" can mislead anyone who counts lines in <code>messages.csv</code>, since a message with line breaks spans several lines (<a href="https://github.com/leducjjr/export-iphone-messages/discussions/1">discussion</a>).</li><li><a href="https://github.com/ReagentX/imessage-exporter">imessage-exporter</a> by ReagentX documents how iOS stores edit history in <code>message_summary_info</code>. This project's edited-messages feature is based on that format description (no code was copied).</li></ul>
+"""
+# </help-html>
+
+
+def help_page():
+    """help.html: the README's user-facing text with a search box (works offline). Text and version are kept in
+    step with README.md by tests/make_site_pages.py."""
+    toc = "".join(f"<a href='#{a}'>{t}</a> " for a, t in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', HELP_HTML))
+    ver = f", version {HELP_VERSION}" if HELP_VERSION else ""
+    return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Help</title><style>{CSS}
+{HELP_SEARCH_CSS}
+#helpBody{{max-width:52rem}} #helpBody h2{{margin-top:34px;padding-top:10px;border-top:1px solid #e3e6ea}}
+#helpBody h3{{margin-top:22px}} #helpBody li{{margin:4px 0}}
+#helpBody code{{background:#eef;padding:1px 4px;border-radius:4px;font-size:13px}}
+#helpBody pre{{background:#fff;border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;overflow-x:auto}}
+#helpBody pre code{{background:none;padding:0}}
+#helpBody .tablewrap{{overflow-x:auto}} #helpBody table{{max-width:100%}}
+.helptoc{{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 10px;max-width:52rem}}
+.note{{color:#666;font-size:13px}}</style></head>
+<body class='side'>{sidebar()}
+<h1>Help</h1>
+<p class='note'>How this archive works, in short: the same text as the Guide on
+<a href='https://exportiphonemessages.org/guide.html'>exportiphonemessages.org</a>{ver}. For the patterns you can
+type on the Search page, see <a href='search_help.html'>Search help</a>.</p>
+<input id='helpSearch' type='search' autocomplete='off' spellcheck='false'
+  placeholder='Search Help, for example: messages deleted from my phone' aria-label='Search Help'>
+<div id='helpResults' class='helpresults' hidden aria-live='polite'></div>
+<nav class='helptoc' aria-label='Help topics'>{toc}</nav>
+<div id='helpBody'>
+{HELP_HTML}
+</div>
+<script>{HELP_SEARCH_JS}</script>
+</body></html>"""
+
+
 def search_help_page():
     """search_help.html: how matching works, wildcards, and regular expressions with Try it links."""
     E = html.escape
@@ -1842,6 +2237,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
                ";\nwindow.MSGS=" + json.dumps(search_msgs, ensure_ascii=False, separators=(",", ":")) + ";\n")
     write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS).replace("/*NAV*/", sidebar()))
     write_file(site / "search_help.html", search_help_page())
+    write_file(site / "help.html", help_page())
 
     # index
     new_by_conv = defaultdict(int)
@@ -1902,6 +2298,7 @@ NAV = [
                                 ("links.html", "Links"), ("edits.html", "Edited messages")]),
     ("Exports &amp; evidence", [("@latest", "What&rsquo;s new"), ("history.html", "Export history"),
                                 ("evidence.html", "Legal use guide")]),
+    ("Help", [("help.html", "Help")]),
 ]
 SITE = {"latest": "", "device": ""}            # set by run_export: newest run folder name, phone name
 

@@ -21,7 +21,11 @@
   <div class="wrap">
 <p class="docnote">This is the same text as the project's README on GitHub, for version 1.2.0 plus the changes listed as Unreleased on <a href="changes.html">What's new</a>. Screenshots use made-up demo data.</p>
 <h1>Guide</h1>
+<input id="helpSearch" type="search" autocomplete="off" spellcheck="false"
+  placeholder="Search the Guide, for example: messages deleted from my phone" aria-label="Search the Guide">
+<div id="helpResults" class="helpresults" hidden aria-live="polite"></div>
 <nav class="toc" aria-label="Contents"><b>Contents</b><ol><li><a href="#features">Features</a></li><li><a href="#quick-install">Quick install</a></li><li><a href="#feature-tour">Feature tour</a></li><li><a href="#what-you-get">What you get</a></li><li><a href="#one-time-setup-windows">One-time setup (Windows)</a></li><li><a href="#mac-and-linux">Mac and Linux</a></li><li><a href="#running-it">Running it</a></li><li><a href="#encrypted-backups">Encrypted backups</a></li><li><a href="#using-exports-as-evidence">Using exports as evidence</a></li><li><a href="#people-vs-automated-1">People vs. automated</a></li><li><a href="#troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting: the PC doesn't see the iPhone</a></li><li><a href="#good-to-know">Good to know</a></li><li><a href="#getting-help-and-feedback">Getting help and feedback</a></li><li><a href="#license">License</a></li><li><a href="#acknowledgements">Acknowledgements</a></li></ol></nav>
+<div id="helpBody">
 <p>A repeatable, free export of iPhone <b>Messages</b> (iMessage, SMS, RCS) on a Windows PC (Mac and Linux work too; see <a href="#mac-and-linux">Mac and Linux</a>).</p>
 <p>It reads the local iPhone backup that Apple's <b>Apple Devices</b> app makes. Every message it has ever exported goes into one cumulative <b>archive</b>, with readable transcripts, offline search across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder with a "what's new since last time" report.</p>
 <p>No third-party software, no cloud service, Python standard library only. (On Mac and Linux, one optional add-on makes thumbnails for iPhone HEIC photos; see <a href="#heic-photo-previews">HEIC photo previews</a>.)</p>
@@ -35,7 +39,7 @@
 <p><b>Evidence</b></p>
 <ul><li><a href="#legal-use-guide">Legal use guide</a>: step-by-step page with your exports' fingerprints</li><li><a href="#using-exports-as-evidence">Using exports as evidence</a>: fingerprints, <code>--verify</code>, keeping a run's folder, and the limits</li></ul>
 <p><b>Running it</b></p>
-<ul><li><a href="#quick-install">Quick install</a> with one command, or <a href="#one-time-setup-windows">Windows setup</a> by hand, <a href="#mac-and-linux">Mac and Linux</a>, <a href="#options">options</a></li><li><a href="#running-on-a-schedule-task-scheduler">Running on a schedule</a> with Task Scheduler or cron</li><li><a href="changes.html">What changed in each release</a></li><li><a href="#troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting a phone the PC doesn't see</a>, <a href="#encrypted-backups">encrypted backups</a> and <a href="#getting-help-and-feedback">getting help</a></li></ul>
+<ul><li><a href="#quick-install">Quick install</a> with one command, or <a href="#one-time-setup-windows">Windows setup</a> by hand, <a href="#mac-and-linux">Mac and Linux</a>, <a href="#options">options</a></li><li><a href="#running-on-a-schedule-task-scheduler">Running on a schedule</a> with Task Scheduler or cron</li><li><a href="changes.html">What changed in each release</a></li><li><a href="#help-inside-the-archive">Help inside the archive</a>, searchable and offline</li><li><a href="#troubleshooting-the-pc-doesnt-see-the-iphone">Troubleshooting a phone the PC doesn't see</a>, <a href="#encrypted-backups">encrypted backups</a> and <a href="#getting-help-and-feedback">getting help</a></li></ul>
 <h2 id="quick-install">Quick install</h2>
 <p><b>Windows:</b> open <b>PowerShell</b> (Start menu, type <i>PowerShell</i>), paste this line and press Enter. No administrator rights are needed.</p>
 <pre><code>irm https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.ps1 | iex</code></pre>
@@ -66,6 +70,9 @@
 <p>Offline search with filters for conversation, people or automated, sent or received, and dates. Click a date to jump to that message. Words match <b>whole words</b> by default, so "cat" finds "cat" and "cat's" but not "location". Use <code>*</code> for any letters (<code>cat*</code> finds cats and catering) and <code>?</code> for one letter. Switch to <b>Anywhere in a word</b> to match parts of words, or <b>Regular expression</b> for patterns such as <code>\bcats?\b</code> or <code>\d{3}-\d{4}</code>. The <b>Search help &amp; pattern examples</b> page, linked next to the search box, explains each mode and lists ready-made patterns (phone numbers, amounts, dates, emails, links) with a <b>Try it</b> link for each. You don't need a search word: pick just a date range (and, for example, <b>Received</b>) to list every message from those days. <b>Save all matches as CSV</b> downloads every match, not only the first 500 shown. Photos and link previews show as thumbnails (untick <b>Previews</b> to hide them). <b>Edited messages only</b> lists edited messages; their earlier versions are searchable, shown under each result, and included in the CSV.</p>
 <p><img src="images/search.png" alt="Search" loading="lazy"></p>
 <p><img src="images/search-help.png" alt="Search help" loading="lazy"></p>
+<h3 id="help-inside-the-archive">Help, inside the archive</h3>
+<p><b>Help</b> in the sidebar has this guide, built in so it works offline. Type a few words in its search box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts straight away, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI involved, so it can't make anything up. The same search is on the <a href="https://exportiphonemessages.org/guide.html">website's Guide</a>.</p>
+<p><img src="images/help.png" alt="Help" loading="lazy"></p>
 <h3 id="whats-new-since-the-last-export">What's new since the last export</h3>
 <p>New messages, new conversations, number changes, numbers seen for the first time, and messages that disappeared from the phone since the previous run.</p>
 <p><img src="images/whats-new.png" alt="What&#x27;s new" loading="lazy"></p>
@@ -260,6 +267,107 @@ Example Plumbing Co,automated
 <p><a href="https://github.com/leducjjr/export-iphone-messages/blob/main/LICENSE">MIT</a>: free to use, copy, change and share, including commercially, as long as the copyright and license notice stay with it. The software comes <b>without any warranty</b>: check important exports yourself, and see <a href="#using-exports-as-evidence">Using exports as evidence</a> for what it can and can't show.</p>
 <h2 id="acknowledgements">Acknowledgements</h2>
 <ul><li><a href="https://github.com/chcbz">chcbz</a> pointed out that "one row per message" can mislead anyone who counts lines in <code>messages.csv</code>, since a message with line breaks spans several lines (<a href="https://github.com/leducjjr/export-iphone-messages/discussions/1">discussion</a>).</li><li><a href="https://github.com/ReagentX/imessage-exporter">imessage-exporter</a> by ReagentX documents how iOS stores edit history in <code>message_summary_info</code>. This project's edited-messages feature is based on that format description (no code was copied).</li></ul>
+</div>
+<script>/* Help search, adapted from Hearthvault's: no AI, just the words typed matched to the Help sections (simple word
+   stems, rarer words counting more, words in a heading a little more). It can't invent anything and works offline.
+   The page needs #helpSearch (input), #helpResults (box) and #helpBody (the text: h2 topics, h3 parts). */
+(function () {
+  var STOP = new Set(('a about above after again all am an and any are as at be because been before being below between ' +
+    'both but by can could did do does doing down during each few for from further had has have having he her here hers ' +
+    'him his how i if in into is it its just me more most my no nor not now of off on once only or other our out over own ' +
+    'same she should so some such than that the their them then there these they this those through to too under until up ' +
+    'very was we were what when where which while who whom why will with would you your tell know please give show find ' +
+    'get make need want like also us one two new app program use using used way').split(' '));
+  function words(text) {
+    var out = new Set(), m = (text.toLowerCase().match(/[a-z0-9]+/g) || []);
+    m.forEach(function (w) {
+      if (w.length < 3 || STOP.has(w)) return;
+      var ends = ['ing', 'ies', 'es', 'ed', 's'];
+      for (var i = 0; i < ends.length; i++) {
+        var e = ends[i];
+        if (w.length > e.length + 2 && w.slice(-e.length) === e) { w = w.slice(0, -e.length) + (e === 'ies' ? 'y' : ''); break; }
+      }
+      out.add(w);
+    });
+    return out;
+  }
+  var sections = null;
+  function load() {
+    if (sections) return sections;
+    sections = [];
+    var topic = '', cur = null;
+    function start(title, at) { cur = { title: title, at: at, text: '', index: false }; sections.push(cur); }
+    Array.prototype.forEach.call(document.getElementById('helpBody').children, function (node) {
+      if (node.tagName === 'H2') { topic = node.textContent.trim(); start(topic, node); }
+      else if (node.tagName === 'H3') start((topic ? topic + ' › ' : '') + node.textContent.trim(), node);
+      else if (cur) {
+        cur.text += node.textContent + ' ';
+        // a list whose every item starts with a link is an index of other sections (the Features list): skip it
+        var items = node.tagName === 'UL' || node.tagName === 'OL' ? Array.prototype.slice.call(node.children) : [];
+        if (items.length > 3 && items.every(function (li) { var f = li.firstChild; return f && f.nodeName === 'A'; }))
+          cur.index = true;
+      }
+    });
+    sections = sections.filter(function (p) {
+      p.text = p.text.replace(/\s+/g, ' ').trim();
+      p.words = words(p.title + ' ' + p.text);
+      p.head = words(p.title);
+      return p.text.length > 0 && !p.index;
+    });
+    return sections;
+  }
+  function search(query, most) {
+    var q = words(query), all = load(), n = all.length, scored = [];
+    if (!q.size) return [];
+    all.forEach(function (s) {
+      var score = 0;
+      q.forEach(function (w) {
+        if (!s.words.has(w)) return;
+        var df = all.filter(function (x) { return x.words.has(w); }).length;
+        score += Math.log((n + 1) / (df + 0.5));
+        if (s.head.has(w)) score += 1;
+      });
+      if (score > 0) scored.push([score, s]);
+    });
+    return scored.sort(function (a, b) { return b[0] - a[0]; }).slice(0, most || 5).map(function (x) { return x[1]; });
+  }
+  function snippet(s, q) {
+    var parts = s.text.match(/[^.!?]+[.!?]*/g) || [s.text], best = null, bestN = -1;
+    parts.forEach(function (t) {
+      var n = 0; words(t).forEach(function (w) { if (q.has(w)) n++; });
+      if (n > bestN) { bestN = n; best = t; }
+    });
+    var t = (best || s.text).trim();
+    return t.length > 220 ? t.slice(0, 217) + '…' : t;
+  }
+  function draw() {
+    var box = document.getElementById('helpResults'), query = document.getElementById('helpSearch').value.trim();
+    box.textContent = '';
+    if (!query) { box.hidden = true; return; }
+    box.hidden = false;
+    var q = words(query), found = search(query);
+    if (!found.length) {
+      var p = document.createElement('p'); p.className = 'muted';
+      p.textContent = 'Nothing in Help matches those words. Try other words, or browse the topics below.';
+      box.appendChild(p); return;
+    }
+    found.forEach(function (s) {
+      var b = document.createElement('button'), t = document.createElement('b'), sp = document.createElement('span');
+      b.type = 'button'; b.className = 'helphit'; t.textContent = s.title; sp.textContent = snippet(s, q);
+      b.appendChild(t); b.appendChild(sp);
+      b.onclick = function () {
+        s.at.scrollIntoView({ block: 'start' });
+        s.at.classList.remove('flash'); void s.at.offsetWidth; s.at.classList.add('flash');
+      };
+      box.appendChild(b);
+    });
+  }
+  var input = document.getElementById('helpSearch');
+  input.addEventListener('input', draw);
+  var start = new URLSearchParams(location.search).get('q');
+  if (start) { input.value = start; draw(); }
+})();
+</script>
   </div>
 </main>
 <footer>
