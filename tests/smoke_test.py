@@ -532,6 +532,8 @@ def main():
     guide = (REPO / "docs" / "guide.html").read_text(encoding="utf-8")
     check(xe.HELP_SEARCH_JS.strip() in guide and 'id="helpSearch"' in guide and 'id="helpBody"' in guide,
           "the website Guide uses the same Help search as the archive")
+    check("function terms(" in xe.HELP_SEARCH_JS and "t.prefix" in xe.HELP_SEARCH_JS,
+          "Help search matches the word still being typed as the start of a word")
     sm = (REPO / "docs" / "sitemap.xml").read_text(encoding="utf-8")
     pages_on_site = sorted(p.name for p in (REPO / "docs").glob("*.html"))
     check(all(("exportiphonemessages.org/" + ("" if p == "index.html" else p) + "<") in sm for p in pages_on_site)

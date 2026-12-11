@@ -155,8 +155,8 @@ are searchable, shown under each result, and included in the CSV.
 ### Help, inside the archive
 
 **Help** in the sidebar has this guide, built in so it works offline. Type a few words in its search
-box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts straight
-away, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI
+box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts as you
+type, even partway through a word, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI
 involved, so it can't make anything up. The same search is on the
 [website's Guide](https://exportiphonemessages.org/guide.html).
 

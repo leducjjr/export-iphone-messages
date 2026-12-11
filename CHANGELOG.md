@@ -10,7 +10,7 @@ Version numbers: the last number goes up for fixes (1.2.**1**), the middle one f
 ## Unreleased
 
 - **Help, inside the archive.** A new **Help** page in the sidebar holds the guide, works offline,
-  and has a search box: type a few words and it shows the matching parts straight away, with no AI
+  and has a search box: results appear as you type, even partway through a word, with no AI
   involved. The website's Guide has the same search.
 - **Messages imported from other sources.** The archive can now hold messages added by a separate
   import tool (for example from an old Android phone's backup), kept in an `Imported_...` folder next

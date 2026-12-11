@@ -71,7 +71,7 @@
 <p><img src="images/search.png" alt="Search" loading="lazy"></p>
 <p><img src="images/search-help.png" alt="Search help" loading="lazy"></p>
 <h3 id="help-inside-the-archive">Help, inside the archive</h3>
-<p><b>Help</b> in the sidebar has this guide, built in so it works offline. Type a few words in its search box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts straight away, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI involved, so it can't make anything up. The same search is on the <a href="https://exportiphonemessages.org/guide.html">website's Guide</a>.</p>
+<p><b>Help</b> in the sidebar has this guide, built in so it works offline. Type a few words in its search box, such as "deleted from my phone" or "encrypted backup", and it shows the matching parts as you type, even partway through a word, each with the sentence that matched. Click one to jump to it. It only matches words, with no AI involved, so it can't make anything up. The same search is on the <a href="https://exportiphonemessages.org/guide.html">website's Guide</a>.</p>
 <p><img src="images/help.png" alt="Help" loading="lazy"></p>
 <h3 id="whats-new-since-the-last-export">What's new since the last export</h3>
 <p>New messages, new conversations, number changes, numbers seen for the first time, and messages that disappeared from the phone since the previous run.</p>
@@ -316,16 +316,35 @@ Example Plumbing Co,automated
     });
     return sections;
   }
+  /* The words typed so far. The last one, while it's still being typed (no space after it), also matches any
+     word that starts with it, so results show up and narrow as you type ("archi" finds archive). */
+  function terms(query) {
+    var raw = query.toLowerCase(), m = raw.match(/[a-z0-9]+/g) || [], partial = '', out = [];
+    if (m.length && /[a-z0-9]$/.test(raw)) partial = m.pop();
+    words(m.join(' ')).forEach(function (w) { out.push({ w: w }); });
+    if (partial.length >= 2 && !STOP.has(partial)) {
+      var whole = Array.from(words(partial))[0] || '';
+      if (!out.some(function (t) { return t.w === whole; })) out.push({ w: whole, prefix: partial });
+    }
+    return out;
+  }
+  function has(set, t) {
+    if (t.w && set.has(t.w)) return true;
+    if (!t.prefix) return false;
+    var found = false;
+    set.forEach(function (x) { if (!found && x.indexOf(t.prefix) === 0) found = true; });
+    return found;
+  }
   function search(query, most) {
-    var q = words(query), all = load(), n = all.length, scored = [];
-    if (!q.size) return [];
+    var q = terms(query), all = load(), n = all.length, scored = [];
+    if (!q.length) return [];
     all.forEach(function (s) {
       var score = 0;
-      q.forEach(function (w) {
-        if (!s.words.has(w)) return;
-        var df = all.filter(function (x) { return x.words.has(w); }).length;
+      q.forEach(function (t) {
+        if (!has(s.words, t)) return;
+        var df = all.filter(function (x) { return has(x.words, t); }).length;
         score += Math.log((n + 1) / (df + 0.5));
-        if (s.head.has(w)) score += 1;
+        if (has(s.head, t)) score += 1;
       });
       if (score > 0) scored.push([score, s]);
     });
@@ -334,7 +353,7 @@ Example Plumbing Co,automated
   function snippet(s, q) {
     var parts = s.text.match(/[^.!?]+[.!?]*/g) || [s.text], best = null, bestN = -1;
     parts.forEach(function (t) {
-      var n = 0; words(t).forEach(function (w) { if (q.has(w)) n++; });
+      var ws = words(t), n = 0; q.forEach(function (term) { if (has(ws, term)) n++; });
       if (n > bestN) { bestN = n; best = t; }
     });
     var t = (best || s.text).trim();
@@ -343,9 +362,10 @@ Example Plumbing Co,automated
   function draw() {
     var box = document.getElementById('helpResults'), query = document.getElementById('helpSearch').value.trim();
     box.textContent = '';
-    if (!query) { box.hidden = true; return; }
+    var q = terms(query);
+    if (!q.length) { box.hidden = true; return; }      // nothing to look for yet (empty, one letter, or "the")
     box.hidden = false;
-    var q = words(query), found = search(query);
+    var found = search(query);
     if (!found.length) {
       var p = document.createElement('p'); p.className = 'muted';
       p.textContent = 'Nothing in Help matches those words. Try other words, or browse the topics below.';

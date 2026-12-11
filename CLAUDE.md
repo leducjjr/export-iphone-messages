@@ -157,7 +157,8 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
    smoke test's `--check` fails otherwise). Search is `HELP_SEARCH_JS` (between `# <help-search>` markers; the
    generator copies it word for word into the website Guide): no AI, word stems with rarer words and heading words
    counting more, sections = `#helpBody` h2/h3, lists whose every item starts with a link (the Features index) are
-   skipped, `?q=` pre-fills it. **Keep the README current with every user-visible change: it is the Help.**
+   skipped, `?q=` pre-fills it. The word still being typed (no space after it, 2+ letters, not a stop word) also
+   matches as a prefix (`terms`/`has`), so results appear and narrow while typing ("archi" finds archive). **Keep the README current with every user-visible change: it is the Help.**
    **Navigation**: every page has the left-side panel from `sidebar(prefix)` (prefix = path to the
    Archive: `''`, `'../'` for conversations, `'../Archive/'` for run folders), built from `NAV`
    (groups of pages; `@latest` = the newest run's what's new and folder, from `SITE['latest']`, set in
