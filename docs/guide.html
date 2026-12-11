@@ -301,7 +301,8 @@ Example Plumbing Co,automated
       if (node.tagName === 'H2') { topic = node.textContent.trim(); start(topic, node); }
       else if (node.tagName === 'H3') start((topic ? topic + ' › ' : '') + node.textContent.trim(), node);
       else if (cur) {
-        cur.text += node.textContent + ' ';
+        // innerText keeps the gaps between table cells and list items ("--verify FOLDER Check…", not "FOLDERCheck")
+        cur.text += (node.innerText || node.textContent) + ' ';
         // a list whose every item starts with a link is an index of other sections (the Features list): skip it
         var items = node.tagName === 'UL' || node.tagName === 'OL' ? Array.prototype.slice.call(node.children) : [];
         if (items.length > 3 && items.every(function (li) { var f = li.firstChild; return f && f.nodeName === 'A'; }))
