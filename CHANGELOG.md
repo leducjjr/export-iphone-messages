@@ -9,6 +9,9 @@ Version numbers: the last number goes up for fixes (1.2.**1**), the middle one f
 
 ## Unreleased
 
+- **Check for updates, only when you ask.** **Help → Check for updates** in the archive compares your
+  copy with the latest on GitHub, lists what's new and shows the update command to copy. In a console,
+  `--check-update` does the same and asks before running the installer. The app never checks by itself.
 - **Help, inside the archive.** A new **Help** page in the sidebar holds the guide, works offline,
   and has a search box: results appear as you type, even partway through a word, with no AI
   involved. The website's Guide has the same search.

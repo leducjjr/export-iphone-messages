@@ -546,6 +546,60 @@ def main():
           "the website links to its own Guide and What's new pages, and to GitHub only for Issues, Discussions, "
           "the license, the installers and the repo itself")
 
+    print("== check for updates (only when asked; a fake GitHub folder stands in for the real one)")
+    up = (archive / "updates.html").read_text(encoding="utf-8")
+    check("<a href='updates.html'>Check for updates</a>" in up and f"data-fp='{xe.program_fingerprint()}'" in up
+          and "id='updCheck'" in up and "never checks for updates by itself" in up
+          and json.loads(re.search(r"<script type='application/json' id='known'>(.*?)</script>", up).group(1)) == xe.KNOWN_CHANGES,
+          "the archive has a Check for updates page that only checks when its button is clicked")
+    fake = WORK / "fake_github"
+    fake.mkdir(exist_ok=True)
+    script_bytes = (REPO / "export_iphone_messages.py").read_bytes()
+    changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    (fake / "export_iphone_messages.py").write_bytes(script_bytes.replace(b"\n", b"\r\n"))   # line endings don't matter
+    (fake / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+    env = dict(os.environ, EXPORT_IPHONE_UPDATE_RAW=fake.as_uri())
+
+    def check_update(stdin=subprocess.DEVNULL):
+        return subprocess.run([sys.executable, str(REPO / "export_iphone_messages.py"), "--check-update"], env=env,
+                              capture_output=True, text=True, stdin=stdin)
+    r = check_update()
+    check(r.returncode == 0 and "You have the latest version" in r.stdout, "--check-update: same files are the latest")
+    (fake / "export_iphone_messages.py").write_bytes(re.sub(rb'(?m)^HELP_VERSION = "[^"]*"', b'HELP_VERSION = "9.9.9"',
+                                                            script_bytes, count=1) + b"\n# newer\n")
+    (fake / "CHANGELOG.md").write_text(changelog.replace("## Unreleased\n", "## Unreleased\n\n- **A brand-new thing.** Made up.\n", 1),
+                                       encoding="utf-8")
+    r = check_update()
+    marker = WORK / "installer_ran.txt"
+    if marker.exists():
+        marker.unlink()
+    check(r.returncode == 0 and "An update is available: version 9.9.9 (you have " in r.stdout
+          and "A brand-new thing" in r.stdout and ("curl -fsSL" in r.stdout or "irm " in r.stdout) and not marker.exists(),
+          "--check-update: a newer copy lists what's new and, with no one to ask, shows the command instead of running it")
+    old_raw, old_in, old_input = xe.UPDATE_RAW, sys.stdin, getattr(xe, "input", None)
+    xe.UPDATE_RAW = fake.as_uri()
+    os.environ["EXPORT_IPHONE_UPDATE_COMMAND"] = f'"{sys.executable}" -c "open(r\'{marker}\', \'w\').write(\'ran\')"'
+
+    class Tty:
+        def isatty(self):
+            return True
+    try:
+        sys.stdin = Tty()
+        xe.input = lambda prompt="": "n"
+        xe.check_update_cli()
+        declined = not marker.exists()
+        xe.input = lambda prompt="": "y"
+        xe.check_update_cli()
+    finally:
+        xe.UPDATE_RAW, sys.stdin = old_raw, old_in
+        del os.environ["EXPORT_IPHONE_UPDATE_COMMAND"]
+        if old_input is None:
+            del xe.input
+    check(declined and marker.exists(), "--check-update asks first: No leaves it alone, Yes runs the installer")
+    env["EXPORT_IPHONE_UPDATE_RAW"] = (WORK / "no_such_place").as_uri()
+    r = check_update()
+    check(r.returncode == 1 and "Couldn't check for updates" in r.stdout, "...and a failed check says so")
+
     print("== retry on locked files")
     sys.path.insert(0, str(REPO))
     import export_iphone_messages as xm

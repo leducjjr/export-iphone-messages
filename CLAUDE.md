@@ -217,6 +217,16 @@ projects or docs inform a solution, credit them in the README's **Acknowledgemen
   gigabytes of photos in OneDrive. Removed messages are **kept and labelled** (owner's choice), not
   dropped.
 - A `--since` run is partial, so it **never** marks messages as removed.
+- **Updates only when the user asks** (owner's choice: the app promises it sends nothing anywhere; adopted from
+  Hearthvault's Settings → Updates). **Never add an automatic or scheduled check.** Archive `updates.html`
+  (`updates_page`, sidebar Help group): its button fetches the script and CHANGELOG.md from `UPDATE_RAW` (GitHub raw
+  allows cross-origin reads, so it works from `file://`), compares the script's SHA-256 (CRLF evened out) with
+  `program_fingerprint()` embedded at export time, lists changelog items not in `KNOWN_CHANGES`, and shows the
+  install commands with Copy buttons (a page can't run programs). `--check-update` (`check_update_cli`) does the same
+  in the console and, only after "Update now? [y/N]" = y, runs `update_command()` (Windows: `powershell -NoExit … irm
+  … | iex` in a new console; else `curl … | sh`). `HELP_VERSION` and `KNOWN_CHANGES` are written into the script by
+  `tests/make_site_pages.py` from CHANGELOG.md. Tests use `EXPORT_IPHONE_UPDATE_RAW` (a fake folder) and
+  `EXPORT_IPHONE_UPDATE_COMMAND`.
 - **Imported messages** (`Imported_*/messages.jsonl`, one full record per line with `_imported` set to
   a source description; written by private import tools that are not in this repo, e.g. the owner's
   Mood Messenger/Android importer): `merge` never marks them removed, `all_records` gives them

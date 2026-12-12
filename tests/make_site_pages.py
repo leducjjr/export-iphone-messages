@@ -12,6 +12,7 @@ made from README.md and CHANGELOG.md; never edit them by hand. Run after changin
 Standard library only.
 """
 import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -310,8 +311,11 @@ def script_with_help():
     body = markdown(readme_sections(), "app", {})
     assert '"""' not in body and not body.endswith("\\"), "README text would break the Python string"
     code = SCRIPT.read_text("utf-8")
-    new = (f'# <help-html> (written by tests/make_site_pages.py from README.md: don\'t edit by hand)\n'
-           f'HELP_VERSION = "{version}"\nHELP_HTML = r"""\n{body}\n"""\n# </help-html>')
+    known = re.findall(r"^- \*\*(.+?)\*\*", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.M)
+    known = list(dict.fromkeys(known))            # every changelog item this copy already has (Check for updates)
+    new = (f'# <help-html> (written by tests/make_site_pages.py from README.md and CHANGELOG.md: don\'t edit by hand)\n'
+           f'HELP_VERSION = "{version}"\nKNOWN_CHANGES = {json.dumps(known, ensure_ascii=False)}\n'
+           f'HELP_HTML = r"""\n{body}\n"""\n# </help-html>')
     return re.sub(r"# <help-html>.*?# </help-html>", lambda m: new, code, count=1, flags=re.S)
 
 

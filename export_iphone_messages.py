@@ -41,7 +41,9 @@ import shutil
 import sqlite3
 import sys
 import time as time_module
+import subprocess
 import urllib.parse
+import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
@@ -1701,8 +1703,9 @@ HELP_SEARCH_CSS = """
 """
 # </help-search>
 
-# <help-html> (written by tests/make_site_pages.py from README.md: don't edit by hand)
+# <help-html> (written by tests/make_site_pages.py from README.md and CHANGELOG.md: don't edit by hand)
 HELP_VERSION = "1.2.0"
+KNOWN_CHANGES = ["Check for updates, only when you ask.", "Help, inside the archive.", "Messages imported from other sources.", "Green bubbles for sent MMS", "Website: readable Guide and What's new pages.", "Clearer wording on counting messages.", "Date stays at the top of conversations.", "Changelog.", "Date panel on long conversations.", "Exact conversation match in Search.", "Encrypted backups explained.", "Messages:", "Search:", "Reports:", "Exports and evidence:", "Install:"]
 HELP_HTML = r"""
 <p>A repeatable, free export of iPhone <b>Messages</b> (iMessage, SMS, RCS) on a Windows PC (Mac and Linux work too; see <a href="#mac-and-linux">Mac and Linux</a>).</p>
 <p>It reads the local iPhone backup that Apple's <b>Apple Devices</b> app makes. Every message it has ever exported goes into one cumulative <b>archive</b>, with readable transcripts, offline search across all the years, and CSV files for Excel. Each run also leaves a small time-stamped folder with a "what's new since last time" report.</p>
@@ -1854,12 +1857,16 @@ idevicebackup2 backup --full ~/iphone-backup
 <p>If the <code>Archive</code> folder is ever lost, the next run rebuilds it from the remaining daily folders. Photos are stored only in the archive, so they can't be recovered this way.</p>
 <h3 id="options">Options</h3>
 <p>Add these after the file name in the <code>.bat</code> (or <code>.sh</code>), or run <code>py export_iphone_messages.py --help</code>.</p>
-<div class="tablewrap"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>--output-root PATH</code></td><td>Where the <code>Archive</code> and <code>Messages_*</code> folders go (the <code>.bat</code> uses <code>.\exports</code>).</td></tr><tr><td><code>--backup PATH</code></td><td>Use a specific backup folder instead of the newest one, for example <code>%USERPROFILE%\Apple\MobileSync\Backup\&lt;device-id&gt;</code>.</td></tr><tr><td><code>--since YYYY-MM-DD</code></td><td>Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run.</td></tr><tr><td><code>--no-attachments</code></td><td>Don't copy photos, videos or files, which makes it much faster and smaller.</td></tr><tr><td><code>--no-thumbnails</code></td><td>Don't make JPEG thumbnails for HEIC photos.</td></tr><tr><td><code>--no-compare</code></td><td>Skip the what's-new comparison with the previous export.</td></tr><tr><td><code>--keep-days N</code></td><td>Delete daily folders older than N days (default 30; <code>0</code> = keep all).</td></tr><tr><td><code>--categories PATH</code></td><td>Category overrides file. Default: <code>conversation_categories.csv</code> next to the script.</td></tr><tr><td><code>--scheduled</code></td><td>Never wait at the end, even when the window is visible. Use this from Task Scheduler.</td></tr><tr><td><code>--list-backups</code></td><td>List the backups found and exit.</td></tr><tr><td><code>--verify FOLDER</code></td><td>Check a <code>Messages_*</code> folder against its fingerprints and exit (see <a href="#using-exports-as-evidence">Using exports as evidence</a>).</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>--output-root PATH</code></td><td>Where the <code>Archive</code> and <code>Messages_*</code> folders go (the <code>.bat</code> uses <code>.\exports</code>).</td></tr><tr><td><code>--backup PATH</code></td><td>Use a specific backup folder instead of the newest one, for example <code>%USERPROFILE%\Apple\MobileSync\Backup\&lt;device-id&gt;</code>.</td></tr><tr><td><code>--since YYYY-MM-DD</code></td><td>Only read messages on or after this date. The archive keeps everything older, and nothing is marked "no longer on phone" on such a run.</td></tr><tr><td><code>--no-attachments</code></td><td>Don't copy photos, videos or files, which makes it much faster and smaller.</td></tr><tr><td><code>--no-thumbnails</code></td><td>Don't make JPEG thumbnails for HEIC photos.</td></tr><tr><td><code>--no-compare</code></td><td>Skip the what's-new comparison with the previous export.</td></tr><tr><td><code>--keep-days N</code></td><td>Delete daily folders older than N days (default 30; <code>0</code> = keep all).</td></tr><tr><td><code>--categories PATH</code></td><td>Category overrides file. Default: <code>conversation_categories.csv</code> next to the script.</td></tr><tr><td><code>--scheduled</code></td><td>Never wait at the end, even when the window is visible. Use this from Task Scheduler.</td></tr><tr><td><code>--list-backups</code></td><td>List the backups found and exit.</td></tr><tr><td><code>--verify FOLDER</code></td><td>Check a <code>Messages_*</code> folder against its fingerprints and exit (see <a href="#using-exports-as-evidence">Using exports as evidence</a>).</td></tr><tr><td><code>--check-update</code></td><td>Check GitHub for a newer version, list what's new, and ask before running the installer (see <a href="#checking-for-updates">Checking for updates</a>).</td></tr></tbody></table></div>
 <h3 id="heic-photo-previews">HEIC photo previews</h3>
 <p>iPhones save most photos as HEIC, which Chrome, Edge and Firefox can't show, so the script makes a small JPEG thumbnail of each saved HEIC photo in <code>Archive\thumbs\</code>. The first run can take a few minutes for thousands of photos. Later runs only convert new photos. The thumbnails appear on the attachments page and in the conversations, and clicking one opens the original photo.</p>
 <ul><li><b>Windows:</b> nothing to install. The script uses Windows' own photo decoder, the same one the Photos app uses. It needs <b>HEIF Image Extensions</b> and <b>HEVC Video Extensions</b> from the Microsoft Store, which most PCs already have. If they're missing, the run says so.</li><li><b>Mac and Linux:</b> install two free packages once (Python 3.11 or newer): <code>python3 -m pip install pillow pillow-heif</code>.</li></ul>
 <p>Without a decoder, the run prints a one-line tip and carries on, and HEIC photos show as a labelled tile. Use <code>--no-thumbnails</code> to skip this step.</p>
 <p><b>Windows Smart App Control.</b> On PCs with Smart App Control turned on, Windows blocks the pillow-heif package ("Part of this app has been blocked") because its files aren't digitally signed. You don't need pillow-heif on Windows, so you can ignore that or uninstall it with <code>py -m pip uninstall pillow-heif</code>.</p>
+<h3 id="checking-for-updates">Checking for updates</h3>
+<p>The app never checks for updates by itself: it only contacts GitHub when you ask. Two ways:</p>
+<ul><li>In the archive, <b>Help → Check for updates</b> has a <b>Check for updates</b> button. It downloads the latest script and changelog from GitHub, compares them with your copy, and lists what's new. If there's an update, it shows the install command with a <b>Copy</b> button: paste it into PowerShell (Windows) or Terminal (Mac and Linux) and answer <b>I</b> (install or update). Your exports, shortcuts and daily schedule are kept. A web page can't run programs, so the page shows the command rather than running it.</li><li>In a console window in the program's folder, run <code>export_iphone_messages.bat --check-update</code> (<code>./export_iphone_messages.sh --check-update</code> on Mac and Linux). It does the same check, then asks <b>Update now? [y/N]</b> and runs the installer only if you answer <b>y</b> (on Windows, in a new window).</li></ul>
+<p>Nothing about your messages is sent: the check only downloads two files from GitHub.</p>
 <h3 id="running-on-a-schedule-task-scheduler">Running on a schedule (Task Scheduler)</h3>
 <p><b>With the Task Scheduler window:</b></p>
 <ol><li>Open <b>Task Scheduler</b> → <b>Create Basic Task…</b>, give it a name such as <i>iPhone Messages export</i>, and choose <b>Daily</b> and a time.</li><li>Action: <b>Start a program</b>.<ul><li><i>Program/script</i>: the full path to <code>export_iphone_messages.bat</code></li><li><i>Add arguments</i>: <code>--scheduled</code></li><li><i>Start in</i>: the folder that contains the <code>.bat</code></li></ul></li><li>Finish. To test it, right-click the task and choose <b>Run</b>, then check that a new <code>exports\Messages_…</code> folder appeared.</li></ol>
@@ -1937,7 +1944,7 @@ Example Plumbing Co,automated
 <h3 id="backing-up-over-wi-fi">Backing up over Wi-Fi</h3>
 <p>After one successful cable connection, you can tick <b>Show this iPhone when on Wi-Fi</b> in Apple Devices. The phone can then sync when it's on the same network as the PC and Apple Devices is open. This is handy for scheduled exports.</p>
 <h2 id="good-to-know">Good to know</h2>
-<ul><li><b>Encrypted backups aren't supported.</b> Turn encryption off in Apple Devices and back up again. To keep an encrypted backup as well, see <a href="#encrypted-backups">Encrypted backups</a>.</li><li><b>"Not in backup" attachments:</b> with Messages in iCloud, older photos may live only in iCloud. The transcript lists them by name. iCloud for Windows can download the photo library separately.</li><li><b>Empty placeholder rows:</b> some databases contain blocks of rows with no date, text or attachment, usually left over from moving between phones. They're skipped and counted in the summary.</li><li><b>Phone number spellings:</b> <code>8325550123</code>, <code>18325550123</code> and <code>+18325550123</code> are treated as the same number, so their threads merge into one conversation, as on the phone.</li><li><b>Disk space:</b> photos are stored once in the archive. Each daily folder holds a copy of the messages database (<code>raw/</code>), so old daily folders are cleaned up after 30 days (see above).</li><li><b>Privacy:</b> exports contain your private messages. Keep them out of this repository (<code>exports/</code> is git-ignored) and be careful where they sync.</li></ul>
+<ul><li><b>Encrypted backups aren't supported.</b> Turn encryption off in Apple Devices and back up again. To keep an encrypted backup as well, see <a href="#encrypted-backups">Encrypted backups</a>.</li><li><b>"Not in backup" attachments:</b> with Messages in iCloud, older photos may live only in iCloud. The transcript lists them by name. iCloud for Windows can download the photo library separately.</li><li><b>Empty placeholder rows:</b> some databases contain blocks of rows with no date, text or attachment, usually left over from moving between phones. They're skipped and counted in the summary.</li><li><b>Phone number spellings:</b> <code>8325550123</code>, <code>18325550123</code> and <code>+18325550123</code> are treated as the same number, so their threads merge into one conversation, as on the phone.</li><li><b>Disk space:</b> photos are stored once in the archive. Each daily folder holds a copy of the messages database (<code>raw/</code>), so old daily folders are cleaned up after 30 days (see above).</li><li><b>Privacy:</b> the app reads your backup and writes the archive on your own computer, and sends nothing anywhere. The only time it goes online is when you ask it to <a href="#checking-for-updates">check for updates</a>. Exports contain your private messages: keep them out of this repository (<code>exports/</code> is git-ignored) and be careful where they sync.</li></ul>
 <h2 id="getting-help-and-feedback">Getting help and feedback</h2>
 <ul><li><b>Questions or setup help:</b> ask in <a href="https://github.com/leducjjr/export-iphone-messages/discussions">Discussions</a>.</li><li><b>Something broken:</b> open a <a href="https://github.com/leducjjr/export-iphone-messages/issues/new/choose">bug report</a>.</li><li><b>Ideas:</b> open a <a href="https://github.com/leducjjr/export-iphone-messages/issues/new/choose">feature idea</a>.</li><li><b>Security problems:</b> report them <a href="https://github.com/leducjjr/export-iphone-messages/security/advisories/new">privately</a> (see SECURITY.md).</li></ul>
 <p><b>Everything posted on GitHub is public.</b> Your exports hold your private messages and other people's names and phone numbers, so never post screenshots of your own archive or attach exported files. The text from the export window, with names and numbers replaced by <code>XXX</code>, is usually all that's needed. More in CONTRIBUTING.md.</p>
@@ -1947,6 +1954,178 @@ Example Plumbing Co,automated
 <ul><li><a href="https://github.com/chcbz">chcbz</a> pointed out that "one row per message" can mislead anyone who counts lines in <code>messages.csv</code>, since a message with line breaks spans several lines (<a href="https://github.com/leducjjr/export-iphone-messages/discussions/1">discussion</a>).</li><li><a href="https://github.com/ReagentX/imessage-exporter">imessage-exporter</a> by ReagentX documents how iOS stores edit history in <code>message_summary_info</code>. This project's edited-messages feature is based on that format description (no code was copied).</li></ul>
 """
 # </help-html>
+
+
+# ---- Updates: only when the user asks (Check for updates in the archive, or --check-update). Never automatic.
+UPDATE_RAW = os.environ.get("EXPORT_IPHONE_UPDATE_RAW", "https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main")
+UPDATE_SITE = "https://exportiphonemessages.org/"
+INSTALL_WINDOWS = "irm https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.ps1 | iex"
+INSTALL_UNIX = "curl -fsSL https://raw.githubusercontent.com/leducjjr/export-iphone-messages/main/install.sh | sh"
+
+
+def changelog_items(text):
+    """The bold titles of the changelog's items ("Help, inside the archive."), newest first."""
+    return list(dict.fromkeys(re.findall(r"^- \*\*(.+?)\*\*", text, re.M)))
+
+
+def same_program_file(a, b):
+    """Whether two copies of a file are the same, whichever line endings they were saved with."""
+    return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
+def program_fingerprint():
+    """SHA-256 of this script with Windows line endings evened out (the archive's Check for updates compares it)."""
+    try:
+        return hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return ""
+
+
+def check_for_update():
+    """Compare this copy with the latest on GitHub. Raises OSError (or ValueError) if GitHub can't be reached."""
+    remote = {}
+    for f in ("export_iphone_messages.py", "CHANGELOG.md"):
+        with urllib.request.urlopen(f"{UPDATE_RAW}/{f}", timeout=30) as r:
+            remote[f] = r.read(16 * 1024 * 1024)
+    m = re.search(rb'^HELP_VERSION = "([^"]*)"', remote["export_iphone_messages.py"], re.M)
+    latest = m.group(1).decode("ascii", "replace") if m else ""
+    changed = not same_program_file(Path(__file__).read_bytes(), remote["export_iphone_messages.py"])
+    news = [i for i in changelog_items(remote["CHANGELOG.md"].decode("utf-8", "replace")) if i not in KNOWN_CHANGES]
+    return {"this_version": HELP_VERSION, "latest_version": latest, "update": changed, "news": news}
+
+
+def update_command():
+    """The installer, as the user would run it (tests replace it with EXPORT_IPHONE_UPDATE_COMMAND)."""
+    test = os.environ.get("EXPORT_IPHONE_UPDATE_COMMAND")
+    if test:
+        return test
+    if sys.platform == "win32":
+        return ["powershell", "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", INSTALL_WINDOWS]
+    return ["sh", "-c", INSTALL_UNIX]
+
+
+def check_update_cli():
+    """--check-update: say whether a newer version is on GitHub, list what's new, and offer to run the installer."""
+    print("Checking GitHub for a newer version (only because you asked)...")
+    try:
+        u = check_for_update()
+    except (OSError, ValueError) as e:
+        print(f"Couldn't check for updates: {e}")
+        return 1
+    if not u["update"]:
+        print(f"You have the latest version{' (' + u['this_version'] + ')' if u['this_version'] else ''}.")
+        return 0
+    newer = u["latest_version"] and u["latest_version"] != u["this_version"]
+    print(f"An update is available: {'version ' + u['latest_version'] if newer else 'newer changes'}"
+          f"{' (you have ' + u['this_version'] + ')' if u['this_version'] else ''}.")
+    if u["news"]:
+        print("What's new:")
+        for item in u["news"][:15]:
+            print("  - " + item.rstrip("."))
+    print(f"All changes: {UPDATE_SITE}changes.html")
+    if not sys.stdin or not sys.stdin.isatty():
+        print("To update, run the install command again:\n  "
+              + (INSTALL_WINDOWS if sys.platform == "win32" else INSTALL_UNIX))
+        return 0
+    if input("Update now? Your exports are kept. [y/N] ").strip().lower().startswith("y"):
+        cmd = update_command()
+        if sys.platform == "win32" and isinstance(cmd, list):
+            subprocess.Popen(cmd, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0), close_fds=True)
+            print("The installer opened in a new window. Answer its questions there (I updates).")
+        else:
+            return subprocess.call(cmd, shell=isinstance(cmd, str))
+    return 0
+
+
+UPDATES_JS = r"""
+(function () {
+  var RAW = document.body.dataset.raw, MINE = document.body.dataset.fp, THIS = document.body.dataset.version;
+  var KNOWN = JSON.parse(document.getElementById('known').textContent);
+  function items(text) { var out = [], re = /^- \*\*(.+?)\*\*/gm, m; while ((m = re.exec(text))) if (out.indexOf(m[1]) < 0) out.push(m[1]); return out; }
+  function sha(text) {
+    if (!(window.crypto && crypto.subtle && window.TextEncoder)) return Promise.resolve('');
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text.replace(/\r\n/g, '\n'))).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    }, function () { return ''; });
+  }
+  var btn = document.getElementById('updCheck'), out = document.getElementById('updResult'), status = document.getElementById('updStatus');
+  btn.addEventListener('click', function () {
+    btn.disabled = true; status.textContent = 'Checking GitHub…'; out.hidden = true;
+    Promise.all([RAW + '/export_iphone_messages.py', RAW + '/CHANGELOG.md'].map(function (u) {
+      return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('GitHub answered ' + r.status); return r.text(); });
+    })).then(function (t) {
+      var latest = (t[0].match(/^HELP_VERSION = "([^"]*)"/m) || [])[1] || '';
+      var news = items(t[1]).filter(function (i) { return KNOWN.indexOf(i) < 0; });
+      return sha(t[0]).then(function (theirs) {
+        var update = theirs ? theirs !== MINE : (latest !== THIS || news.length > 0);
+        status.textContent = '';
+        document.getElementById('updLatest').hidden = update;
+        document.getElementById('updNew').hidden = !update;
+        if (update) {
+          document.getElementById('updWhat').textContent = latest && latest !== THIS ? 'Version ' + latest + ' is available' : 'Newer changes are available';
+          var ul = document.getElementById('updNews'); ul.textContent = '';
+          news.slice(0, 15).forEach(function (i) { var li = document.createElement('li'); li.textContent = i.replace(/\.$/, ''); ul.appendChild(li); });
+          ul.hidden = !news.length;
+        }
+        out.hidden = false;
+      });
+    }).catch(function (e) {
+      status.textContent = "Couldn't check for updates (" + ((e && e.message) || 'no connection') + '). Check the internet connection and try again.';
+    }).then(function () { btn.disabled = false; });
+  });
+  document.querySelectorAll('.copycmd').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = document.getElementById(b.dataset.copy), text = code.textContent;
+      var done = function (msg) { b.textContent = msg; setTimeout(function () { b.textContent = 'Copy'; }, 2500); };
+      var selectIt = function () { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+      var old = function () { selectIt(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} done(ok ? 'Copied' : 'Press Ctrl+C'); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done('Copied'); }, old); else old();
+    });
+  });
+})();
+"""
+
+
+def updates_page():
+    """updates.html: Check for updates, only when clicked (fetches the latest script and changelog from GitHub)."""
+    E = html.escape
+    ver = HELP_VERSION or "unknown"
+    return f"""<!DOCTYPE html><html><head><meta charset='utf-8'><title>Check for updates</title><style>{CSS}
+code.cmd{{display:block;background:#fff;border:1px solid #d6dbe2;border-radius:8px;padding:8px 10px;font-size:13px;
+  overflow-wrap:anywhere;margin:4px 0 2px}}
+.copycmd{{font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid #c9cfd8;background:#f5f7fa;cursor:pointer}}
+.box{{background:#fff;border:1px solid #d6dbe2;border-radius:10px;padding:12px 16px;max-width:46rem;margin:12px 0}}
+#updCheck{{font-size:15px;padding:8px 16px;border-radius:999px;border:0;background:#0a7cff;color:#fff;cursor:pointer}}
+#updCheck:disabled{{opacity:.6}}</style></head>
+<body class='side' data-raw='{E(UPDATE_RAW)}' data-fp='{program_fingerprint()}' data-version='{E(HELP_VERSION)}'>{sidebar()}
+<h1>Check for updates</h1>
+<p>This archive was made by version <b>{E(ver)}</b> of the export script. The app never checks for updates by itself:
+it only contacts GitHub when you click the button below, and then it downloads the latest script and changelog to
+compare them with your copy. Nothing about your messages is sent.</p>
+<p><button type='button' id='updCheck'>Check for updates</button> <span id='updStatus' class='small'></span></p>
+<div id='updResult' hidden>
+  <div id='updLatest' class='box'><b>You have the latest version.</b></div>
+  <div id='updNew' class='box' hidden>
+    <b id='updWhat'></b>
+    <ul id='updNews'></ul>
+    <p><a href='{UPDATE_SITE}changes.html'>See every change</a></p>
+    <p><b>To update</b>, run the install command again. It updates the script and keeps your exports, shortcuts
+    and daily schedule. Its first question is "Install or update (I), or uninstall (U)?": press Enter for I.</p>
+    <p><b>Windows</b>: open PowerShell (Start menu, type PowerShell), paste this and press Enter.
+    <button type='button' class='copycmd' data-copy='cmdWin'>Copy</button></p>
+    <code class='cmd' id='cmdWin'>{E(INSTALL_WINDOWS)}</code>
+    <p><b>Mac or Linux</b>: open Terminal, paste this and press Enter.
+    <button type='button' class='copycmd' data-copy='cmdUnix'>Copy</button></p>
+    <code class='cmd' id='cmdUnix'>{E(INSTALL_UNIX)}</code>
+    <p class='small'>Or, in a console window in the program's folder, run <code>export_iphone_messages.bat --check-update</code>
+    (<code>./export_iphone_messages.sh --check-update</code> on Mac and Linux): it checks, then asks before running the installer.</p>
+  </div>
+</div>
+<p class='small'>The comparison uses the copy of the script that made this archive, at its last export. If you've
+updated since, run an export to refresh this page.</p>
+<script type='application/json' id='known'>{json.dumps(KNOWN_CHANGES).replace("</", "<\\/")}</script>
+<script>{UPDATES_JS}</script>
+</body></html>"""
 
 
 def help_page():
@@ -2259,6 +2438,7 @@ def render_site(site, recs, conv_rows, convs, new_guids, banner, b, stamp):
     write_file(site / "search.html", SEARCH_HTML.replace("/*CSS*/", CSS).replace("/*NAV*/", sidebar()))
     write_file(site / "search_help.html", search_help_page())
     write_file(site / "help.html", help_page())
+    write_file(site / "updates.html", updates_page())
 
     # index
     new_by_conv = defaultdict(int)
@@ -2319,7 +2499,7 @@ NAV = [
                                 ("links.html", "Links"), ("edits.html", "Edited messages")]),
     ("Exports &amp; evidence", [("@latest", "What&rsquo;s new"), ("history.html", "Export history"),
                                 ("evidence.html", "Legal use guide")]),
-    ("Help", [("help.html", "Help")]),
+    ("Help", [("help.html", "Help"), ("updates.html", "Check for updates")]),
 ]
 SITE = {"latest": "", "device": ""}            # set by run_export: newest run folder name, phone name
 
@@ -3746,9 +3926,14 @@ def main():
     p.add_argument("--keep-days", type=int, default=30,
                    help="Delete daily Messages_* folders older than this many days (default 30; 0 = keep all). "
                         "The newest 5 are always kept, and the archive keeps every message.")
+    p.add_argument("--check-update", action="store_true",
+                   help="Check GitHub for a newer version, list what's new, and offer to run the installer. "
+                        "The app never checks by itself.")
     p.add_argument("--scheduled", action="store_true",
                    help="Used by the .bat when run from Task Scheduler (no pause at the end)")
     args = p.parse_args()
+    if args.check_update:
+        sys.exit(check_update_cli())
     if args.verify:
         sys.exit(0 if verify_folder(args.verify) else 1)
     run_export(args)

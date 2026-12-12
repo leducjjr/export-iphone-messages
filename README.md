@@ -489,6 +489,7 @@ Add these after the file name in the `.bat` (or `.sh`), or run `py export_iphone
 | `--scheduled` | Never wait at the end, even when the window is visible. Use this from Task Scheduler. |
 | `--list-backups` | List the backups found and exit. |
 | `--verify FOLDER` | Check a `Messages_*` folder against its fingerprints and exit (see [Using exports as evidence](#using-exports-as-evidence)). |
+| `--check-update` | Check GitHub for a newer version, list what's new, and ask before running the installer (see [Checking for updates](#checking-for-updates)). |
 
 ### HEIC photo previews
 
@@ -510,6 +511,22 @@ tile. Use `--no-thumbnails` to skip this step.
 pillow-heif package ("Part of this app has been blocked") because its files aren't digitally
 signed. You don't need pillow-heif on Windows, so you can ignore that or uninstall it with
 `py -m pip uninstall pillow-heif`.
+
+### Checking for updates
+
+The app never checks for updates by itself: it only contacts GitHub when you ask. Two ways:
+
+- In the archive, **Help → Check for updates** has a **Check for updates** button. It downloads the
+  latest script and changelog from GitHub, compares them with your copy, and lists what's new. If
+  there's an update, it shows the install command with a **Copy** button: paste it into PowerShell
+  (Windows) or Terminal (Mac and Linux) and answer **I** (install or update). Your exports, shortcuts and
+  daily schedule are kept. A web page can't run programs, so the page shows the command rather than
+  running it.
+- In a console window in the program's folder, run `export_iphone_messages.bat --check-update`
+  (`./export_iphone_messages.sh --check-update` on Mac and Linux). It does the same check, then asks
+  **Update now? [y/N]** and runs the installer only if you answer **y** (on Windows, in a new window).
+
+Nothing about your messages is sent: the check only downloads two files from GitHub.
 
 ### Running on a schedule (Task Scheduler)
 
@@ -766,8 +783,10 @@ This is handy for scheduled exports.
   same number, so their threads merge into one conversation, as on the phone.
 - **Disk space:** photos are stored once in the archive. Each daily folder holds a copy of the
   messages database (`raw/`), so old daily folders are cleaned up after 30 days (see above).
-- **Privacy:** exports contain your private messages. Keep them out of this repository
-  (`exports/` is git-ignored) and be careful where they sync.
+- **Privacy:** the app reads your backup and writes the archive on your own computer, and sends
+  nothing anywhere. The only time it goes online is when you ask it to
+  [check for updates](#checking-for-updates). Exports contain your private messages: keep them out of
+  this repository (`exports/` is git-ignored) and be careful where they sync.
 
 ## Getting help and feedback
 
